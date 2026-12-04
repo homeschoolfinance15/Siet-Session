@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decryptSecret, encryptSecret, safeEqual } from "@/lib/crypto";
+import { decryptSecret, encryptSecret, getKey, safeEqual } from "@/lib/crypto";
 import { noteDownloadName } from "@/lib/pdf/note-file";
 import { storagePaths } from "@/lib/storage/types";
 import { pickDefaultModel } from "@/lib/ai/gemini";
@@ -15,6 +15,16 @@ describe("crypto", () => {
     expect(() => decryptSecret(parts.join(":"))).toThrow();
     expect(safeEqual("abc", "abc")).toBe(true);
     expect(safeEqual("abc", "abcd")).toBe(false);
+  });
+
+  it("accepts a base64 32-byte key or any long passphrase as ENCRYPTION_KEY", () => {
+    const b64 = Buffer.alloc(32, 7).toString("base64");
+    expect(getKey(b64).equals(Buffer.alloc(32, 7))).toBe(true);
+    const pass = "Xk9#mPq2vL8$wRt5nB3@hJ6&cF1!dG4*";
+    expect(getKey(pass)).toHaveLength(32);
+    expect(getKey(pass).equals(getKey(pass))).toBe(true);
+    expect(() => getKey("too-short")).toThrow(/at least 32/);
+    expect(() => getKey("")).toThrow(/not set/);
   });
 });
 

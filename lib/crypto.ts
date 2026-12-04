@@ -1,12 +1,16 @@
 import "server-only";
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
-function getKey(): Buffer {
-  const raw = process.env.ENCRYPTION_KEY;
-  if (!raw) throw new Error("ENCRYPTION_KEY is not set");
-  const key = Buffer.from(raw, "base64");
-  if (key.length !== 32) throw new Error("ENCRYPTION_KEY must be 32 bytes, base64-encoded");
-  return key;
+/**
+ * ENCRYPTION_KEY may be 32 random bytes in base64 (used as-is), or any long random string
+ * (e.g. from a password generator; at least 32 characters), which is hashed to a 256-bit key.
+ */
+export function getKey(raw: string | undefined = process.env.ENCRYPTION_KEY): Buffer {
+  const value = raw?.trim();
+  if (!value) throw new Error("ENCRYPTION_KEY is not set");
+  if (/^[A-Za-z0-9+/]{43}=$/.test(value)) return Buffer.from(value, "base64");
+  if (value.length < 32) throw new Error("ENCRYPTION_KEY must be at least 32 characters long");
+  return createHash("sha256").update(`seit-notes:encryption-key:${value}`).digest();
 }
 
 /** AES-256-GCM. Output: "v1:<iv b64>:<tag b64>:<ciphertext b64>" */

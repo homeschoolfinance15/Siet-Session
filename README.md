@@ -76,13 +76,13 @@ from **Admin → Teachers**.
 | --- | --- | --- |
 | `DATABASE_URL` | ✅ | Pooled Postgres URL (Neon sets it). Used by the app at runtime. Also accepted: `POSTGRES_PRISMA_URL`, `POSTGRES_URL`, or any `<PREFIX>_DATABASE_URL` (a store connected with a custom prefix). |
 | `DATABASE_URL_UNPOOLED` | recommended | Direct (non-pooled) Postgres URL (Neon sets it). Used by `prisma migrate deploy`. Also accepted: `POSTGRES_URL_NON_POOLING` or `<PREFIX>_DATABASE_URL_UNPOOLED`. Falls back to the pooled URL. |
-| `ENCRYPTION_KEY` | ✅ | 32 random bytes, base64. Encrypts the Gemini API key at rest (AES-256-GCM). **If you change it, re-enter the Gemini key.** |
+| `ENCRYPTION_KEY` | ✅ | Any random string of at least 32 characters (a password generator is fine), or 32 random bytes in base64. Encrypts the Gemini API key at rest (AES-256-GCM). **If you change it, re-enter the Gemini key.** |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | ✅ | The first admin account. Only used while there is no admin yet. Change the password after the first sign-in. |
 | `BLOB_READ_WRITE_TOKEN` | ✅ on Vercel | Set automatically when you connect a **private** Vercel Blob store. |
 | `CRON_SECRET` | ✅ on Vercel | Random string. Vercel Cron sends it as a bearer token to `/api/cron/cleanup`. |
 | `RESEND_API_KEY` | recommended | Email via Resend. Without it, emails are only logged. |
 | `MAIL_FROM` | recommended | Sender, e.g. `Almond Tree SEIT Notes <notes@your-domain.org>`. The domain must be verified in Resend. |
-| `APP_URL` | recommended | Public base URL used in emails and share links, e.g. `https://notes.almondtreeny.org`. On Vercel it falls back to the deployment URL. |
+| `APP_URL` | optional | Public base URL used in emails and share links, e.g. `https://notes.almondtreeny.org`. On Vercel it falls back to the deployment URL. |
 | `AUTH_SECRET` | optional | Not used by this app's auth. Sessions are random 256-bit tokens stored only as SHA-256 hashes, so no signing secret is needed. Safe to set; it is ignored. |
 | `GEMINI_MOCK` | dev/test only | `1` turns on mock AI. Ignored when `VERCEL_ENV=production`. |
 | `TEST_DATABASE_URL` | tests | Separate database for integration tests (put it in `.env.test`). |
