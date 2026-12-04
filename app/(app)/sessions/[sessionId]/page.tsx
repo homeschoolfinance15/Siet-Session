@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { requireApproved } from "@/lib/auth/dal";
 import { canEditSession, findSessionForUser } from "@/lib/authz";
 import { coerceSessionNote } from "@/lib/schema/sessionNote";
+import { getIn, isFilled, noteLeafPaths } from "@/lib/schema/paths";
+import { storageDriverName } from "@/lib/storage";
 import { PageHeader } from "@/components/layout/page-header";
 import { SessionStatusBadge } from "@/components/admin/status-badge";
 import { SessionHeaderCard } from "@/components/sessions/session-header-card";
@@ -73,6 +75,10 @@ export default async function SessionPage({ params }: { params: Promise<{ sessio
         />
         <SessionWorkspace
           sessionId={s.id}
+          childId={s.childId}
+          driver={storageDriverName()}
+          transcript={s.transcript ?? ""}
+          pristine={!s.aiParsedAt && !noteLeafPaths(note).some((p) => p !== "make_up_session.is_make_up" && p !== "session_shortened.is_shortened" && isFilled(getIn(note, p)))}
           initialNote={note}
           initialAiFilled={aiFilled}
           serverUpdatedAt={s.updatedAt.toISOString()}
