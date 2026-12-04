@@ -12,6 +12,8 @@ import { EditHeaderDialog } from "@/components/sessions/edit-header-dialog";
 import { SessionWorkspace } from "@/components/sessions/session-workspace";
 import { Alert } from "@/components/ui/alert";
 import { SignedNoteCard } from "@/components/sessions/signed-note-card";
+import { ShareNote } from "@/components/sessions/share-note";
+import { noteDownloadName } from "@/lib/pdf/note-file";
 import { formatDateUS, fullName, toISODate } from "@/lib/utils";
 
 export const metadata = { title: "Session note" };
@@ -28,6 +30,7 @@ export default async function SessionPage({ params }: { params: Promise<{ sessio
       teacher: { select: { name: true } },
       supersedes: { select: { id: true, version: true } },
       supersededBy: { select: { id: true, status: true, version: true, archivedAt: true } },
+      shareLinks: { orderBy: { createdAt: "desc" }, take: 20, include: { createdBy: { select: { name: true } } } },
     },
   });
   const editable = canEditSession(user, s);
@@ -57,6 +60,24 @@ export default async function SessionPage({ params }: { params: Promise<{ sessio
             canAmend={s.teacherId === user.id && !s.supersededAt && !s.archivedAt}
             amendment={s.supersededBy}
             supersedes={s.supersedes}
+            shareSlot={
+              <ShareNote
+                sessionId={s.id}
+                fileName={noteDownloadName(s)}
+                title={`SEIT session note – ${fullName(s.child)} – ${formatDateUS(s.sessionDate)}`}
+                mailSubject={`SEIT session note – ${formatDateUS(s.sessionDate)}`}
+                canCreate={!s.supersededAt && !s.archivedAt}
+                links={s.shareLinks.map((l) => ({
+                  id: l.id,
+                  createdAt: l.createdAt.toISOString(),
+                  expiresAt: l.expiresAt.toISOString(),
+                  revokedAt: l.revokedAt?.toISOString() ?? null,
+                  accessCount: l.accessCount,
+                  lastAccessAt: l.lastAccessAt?.toISOString() ?? null,
+                  createdBy: l.createdBy.name,
+                }))}
+              />
+            }
           />
         )}
         {s.status === "DRAFT" && s.supersedes && (

@@ -42,6 +42,7 @@ export type AuditAction =
   | "share.create"
   | "share.revoke"
   | "share.access"
+  | "share.native"
   | "settings.update"
   | "export.zip"
   | "admin.bootstrap"
