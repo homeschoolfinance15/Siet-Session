@@ -11,6 +11,7 @@ import { SessionHeaderCard } from "@/components/sessions/session-header-card";
 import { EditHeaderDialog } from "@/components/sessions/edit-header-dialog";
 import { SessionWorkspace } from "@/components/sessions/session-workspace";
 import { Alert } from "@/components/ui/alert";
+import { SignedNoteCard } from "@/components/sessions/signed-note-card";
 import { formatDateUS, fullName, toISODate } from "@/lib/utils";
 
 export const metadata = { title: "Session note" };
@@ -25,6 +26,8 @@ export default async function SessionPage({ params }: { params: Promise<{ sessio
     include: {
       child: { include: { goals: { where: { active: true }, orderBy: { createdAt: "asc" } } } },
       teacher: { select: { name: true } },
+      supersedes: { select: { id: true, version: true } },
+      supersededBy: { select: { id: true, status: true, version: true, archivedAt: true } },
     },
   });
   const editable = canEditSession(user, s);
@@ -48,6 +51,23 @@ export default async function SessionPage({ params }: { params: Promise<{ sessio
         </Alert>
       )}
       <div className="flex flex-col gap-4">
+        {s.status === "SIGNED" && s.signedAt && (
+          <SignedNoteCard
+            s={{ ...s, signedAt: s.signedAt }}
+            canAmend={s.teacherId === user.id && !s.supersededAt && !s.archivedAt}
+            amendment={s.supersededBy}
+            supersedes={s.supersedes}
+          />
+        )}
+        {s.status === "DRAFT" && s.supersedes && (
+          <Alert variant="info">
+            This is an amendment (version {s.version}) of a{" "}
+            <a className="font-medium underline" href={`/sessions/${s.supersedes.id}`}>
+              signed note
+            </a>
+            . The original stays on file and is marked &quot;Superseded&quot; when you sign this one.
+          </Alert>
+        )}
         <SessionHeaderCard
           h={{
             childId: s.childId,
@@ -85,6 +105,11 @@ export default async function SessionPage({ params }: { params: Promise<{ sessio
           header={{ startTime: s.startTime, endTime: s.endTime, mandateMinutes: s.child.mandateMinutes }}
           goals={s.child.goals.map((g) => ({ id: g.id, area: g.area, text: g.text }))}
           readOnly={!editable}
+          signer={
+            editable
+              ? { name: user.name, certificationNumber: user.certificationNumber, title: user.title, hasDefaultSignature: !!user.defaultSignatureKey }
+              : null
+          }
         />
       </div>
     </>

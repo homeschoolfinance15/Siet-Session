@@ -18,6 +18,7 @@ export type AuditAction =
   | "user.promote_admin"
   | "user.demote_admin"
   | "user.profile_update"
+  | "user.signature_update"
   | "child.create"
   | "child.update"
   | "child.archive"

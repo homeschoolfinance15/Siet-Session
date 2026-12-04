@@ -21,5 +21,7 @@ export function redactChildIdentifiers(
     for (const f of [child.dobISO, `${m}/${d}/${y}`, `${Number(m)}/${Number(d)}/${y}`]) out = out.split(f).join("[date]");
   }
   // "the child the child" can appear when first+last were said separately
-  return out.replace(/\bthe child(\s+the child)+\b/gi, "the child");
+  out = out.replace(/\bthe child(\s+the child)+\b/gi, "the child");
+  // Capitalise at the start of the text or a sentence.
+  return out.replace(/(^|[.!?]\s+)the child\b/g, (_m, pre: string) => `${pre}The child`);
 }

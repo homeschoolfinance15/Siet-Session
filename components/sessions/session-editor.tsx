@@ -67,6 +67,8 @@ export type EditorApi = {
   /** Replace note + AI highlight list (used after an AI parse/merge). */
   replace: (note: SessionNote, aiFilled: string[]) => void;
   flush: () => Promise<boolean>;
+  /** Server `updatedAt` after the most recent successful save. */
+  serverStamp: () => string;
 };
 
 type SaveState = "idle" | "dirty" | "saving" | "saved" | "error" | "locked";
@@ -116,7 +118,11 @@ export function SessionEditor({
   const latest = React.useRef({ note, aiFilled });
   const dirty = React.useRef(false);
   const inflight = React.useRef<Promise<boolean> | null>(null);
+  const serverStamp = React.useRef(serverUpdatedAt);
   latest.current = { note, aiFilled };
+  React.useEffect(() => {
+    if (new Date(serverUpdatedAt) > new Date(serverStamp.current)) serverStamp.current = serverUpdatedAt;
+  }, [serverUpdatedAt]);
 
   // Restore an unsynced local backup (e.g. phone locked before autosave reached the server).
   React.useEffect(() => {
@@ -157,6 +163,8 @@ export function SessionEditor({
             return false;
           }
           if (!res.ok) throw new Error(String(res.status));
+          const body = (await res.json().catch(() => null)) as { updatedAt?: string } | null;
+          if (body?.updatedAt) serverStamp.current = body.updatedAt;
           if (!dirty.current) {
             setSaveState("saved");
             try {
@@ -255,6 +263,7 @@ export function SessionEditor({
       if (timer.current) window.clearTimeout(timer.current);
       return save();
     },
+    serverStamp: () => serverStamp.current,
   };
 
   const runSignCheck = () => {
