@@ -237,8 +237,9 @@ export function fieldAnchorId(path: string): string {
   }
   const known = cur in FIELD_LABELS ? cur : p.split(".")[0]!;
   // goals_addressed.N.* -> goals_addressed.N
-  const g = /^goals_addressed\.(\d+)/.exec(p);
-  if (g) return `field-goals_addressed-${g[1]}`;
+  if (p === "goals_addressed") return "field-goals_addressed-0";
+  const g = /^goals_addressed\.(\d+)(?:\.(\w+))?/.exec(p);
+  if (g) return g[2] === "progress" ? `field-goals_addressed-${g[1]}-progress` : `field-goals_addressed-${g[1]}`;
   return `field-${known.replace(/\./g, "-")}`;
 }
 

@@ -1,0 +1,86 @@
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { requireApproved } from "@/lib/auth/dal";
+import { canEditSession, findSessionForUser } from "@/lib/authz";
+import { coerceSessionNote } from "@/lib/schema/sessionNote";
+import { PageHeader } from "@/components/layout/page-header";
+import { SessionStatusBadge } from "@/components/admin/status-badge";
+import { SessionHeaderCard } from "@/components/sessions/session-header-card";
+import { EditHeaderDialog } from "@/components/sessions/edit-header-dialog";
+import { SessionWorkspace } from "@/components/sessions/session-workspace";
+import { Alert } from "@/components/ui/alert";
+import { formatDateUS, fullName, toISODate } from "@/lib/utils";
+
+export const metadata = { title: "Session note" };
+
+export default async function SessionPage({ params }: { params: Promise<{ sessionId: string }> }) {
+  const user = await requireApproved();
+  const { sessionId } = await params;
+  const s0 = await findSessionForUser(user, sessionId);
+  if (!s0) notFound();
+  const s = await db.session.findUniqueOrThrow({
+    where: { id: s0.id },
+    include: {
+      child: { include: { goals: { where: { active: true }, orderBy: { createdAt: "asc" } } } },
+      teacher: { select: { name: true } },
+    },
+  });
+  const editable = canEditSession(user, s);
+  const note = coerceSessionNote(s.formData);
+  const aiFilled = Array.isArray(s.aiFilledFields) ? (s.aiFilledFields as string[]) : [];
+
+  return (
+    <>
+      <PageHeader
+        back={{ href: `/children/${s.childId}`, label: fullName(s.child) }}
+        title={
+          <span className="flex flex-wrap items-center gap-2">
+            Session note <SessionStatusBadge status={s.status} superseded={!!s.supersededAt} />
+          </span>
+        }
+        description={`${fullName(s.child)} · ${formatDateUS(s.sessionDate)}${s.version > 1 ? ` · Amendment v${s.version}` : ""}`}
+      />
+      {!editable && s.status === "DRAFT" && (
+        <Alert variant="info" className="mb-4">
+          {s.archivedAt ? "This draft is archived." : `Read-only: this draft belongs to ${s.teacher.name}.`}
+        </Alert>
+      )}
+      <div className="flex flex-col gap-4">
+        <SessionHeaderCard
+          h={{
+            childId: s.childId,
+            childName: fullName(s.child),
+            nycId: s.child.nycId,
+            dob: s.child.dob,
+            seitName: s.teacher.name,
+            site: s.site,
+            sessionDate: s.sessionDate,
+            startTime: s.startTime,
+            endTime: s.endTime,
+            mandateFrequency: s.child.mandateFrequency,
+            mandateMinutes: s.child.mandateMinutes,
+          }}
+          canEditChild={editable}
+          editSlot={
+            editable ? (
+              <EditHeaderDialog
+                sessionId={s.id}
+                mandateMinutes={s.child.mandateMinutes}
+                initial={{ sessionDate: toISODate(s.sessionDate), startTime: s.startTime, endTime: s.endTime, site: s.site ?? "" }}
+              />
+            ) : undefined
+          }
+        />
+        <SessionWorkspace
+          sessionId={s.id}
+          initialNote={note}
+          initialAiFilled={aiFilled}
+          serverUpdatedAt={s.updatedAt.toISOString()}
+          header={{ startTime: s.startTime, endTime: s.endTime, mandateMinutes: s.child.mandateMinutes }}
+          goals={s.child.goals.map((g) => ({ id: g.id, area: g.area, text: g.text }))}
+          readOnly={!editable}
+        />
+      </div>
+    </>
+  );
+}
