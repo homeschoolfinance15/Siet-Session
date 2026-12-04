@@ -26,14 +26,6 @@ export function SignupForm() {
       <Field id="phone" label="Phone (optional)" error={fe.phone}>
         <Input id="phone" name="phone" type="tel" autoComplete="tel" inputMode="tel" defaultValue={v.phone} />
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field id="certificationNumber" label="SEIT certification #" required error={fe.certificationNumber}>
-          <Input id="certificationNumber" name="certificationNumber" required defaultValue={v.certificationNumber} aria-invalid={!!fe.certificationNumber} />
-        </Field>
-        <Field id="title" label="Title" required error={fe.title} hint="Printed on your signature block.">
-          <Input id="title" name="title" placeholder="e.g. SEIT" required defaultValue={v.title} aria-invalid={!!fe.title} />
-        </Field>
-      </div>
       <SubmitButton className="w-full" pendingText="Creating account…">Create account</SubmitButton>
       <p className="text-center text-sm text-muted-foreground">
         Already have an account?{" "}

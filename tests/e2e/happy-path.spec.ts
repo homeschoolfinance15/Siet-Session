@@ -26,8 +26,6 @@ test("teacher signs a note end to end; admin sees it", async ({ browser, page })
   await page.getByLabel("Full name").fill(teacher.name);
   await page.getByLabel("Email").fill(teacher.email);
   await page.getByLabel("Password").fill(teacher.password);
-  await page.getByLabel("SEIT certification #").fill("1234567");
-  await page.getByLabel("Title").fill("SEIT");
   await page.getByRole("button", { name: /Create account/ }).click();
   await expect(page.getByText(/waiting for admin approval/i)).toBeVisible();
 
@@ -82,6 +80,9 @@ test("teacher signs a note end to end; admin sees it", async ({ browser, page })
   await page.mouse.down();
   for (let i = 1; i <= 30; i++) await page.mouse.move(box.x + 20 + i * 7, box.y + box.height / 2 - Math.sin(i / 3) * 25);
   await page.mouse.up();
+  // Certification # and title aren't asked at sign-up; they're typed once here and remembered.
+  await dialog.getByLabel("SEIT certification #").fill("1234567");
+  await dialog.getByLabel("Title").fill("SEIT");
   await dialog.getByText("I certify that I provided this session as recorded.").click();
   await dialog.getByRole("button", { name: /Sign & lock/ }).click();
   await expect(page.getByText("Signed note")).toBeVisible({ timeout: 30_000 });
@@ -90,6 +91,11 @@ test("teacher signs a note end to end; admin sees it", async ({ browser, page })
   // 6. Download the PDF
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Download" }).click()]);
   expect(download.suggestedFilename()).toMatch(new RegExp(`^${child.last}_${child.first}_SEIT_Note_\\d{4}-\\d{2}-\\d{2}_1000\\.pdf$`));
+
+  // 6b. The certification # and title were saved to the profile
+  await page.goto("/profile");
+  await expect(page.getByLabel("SEIT certification #")).toHaveValue("1234567");
+  await expect(page.getByLabel("Title")).toHaveValue("SEIT");
 
   // 7. Admin sees the teacher, the child and the signed note
   await admin.goto(`/admin/teachers?q=${encodeURIComponent(teacher.email)}`);

@@ -25,7 +25,7 @@ const MAX_FAILED_LOGINS = 5;
 const LOCKOUT_MINUTES = 15;
 
 export async function signupAction(_prev: FormState, fd: FormData): Promise<FormState> {
-  const values = formToObject(fd, ["name", "email", "phone", "certificationNumber", "title"]);
+  const values = formToObject(fd, ["name", "email", "phone"]);
   const parsed = signupSchema.safeParse({ ...values, password: fd.get("password") });
   if (!parsed.success) {
     return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
@@ -34,7 +34,7 @@ export async function signupAction(_prev: FormState, fd: FormData): Promise<Form
   const rl = await rateLimit(`signup:ip:${ip ?? "unknown"}`, 10, 60 * 60);
   if (!rl.ok) return { error: "Too many sign-up attempts. Please try again later.", values };
 
-  const { name, email, password, phone, certificationNumber, title } = parsed.data;
+  const { name, email, password, phone } = parsed.data;
   const exists = await db.user.findUnique({ where: { email } });
   if (exists) {
     return { fieldErrors: { email: ["An account with this email already exists. Try signing in."] }, values };
@@ -44,8 +44,6 @@ export async function signupAction(_prev: FormState, fd: FormData): Promise<Form
       name,
       email,
       phone,
-      certificationNumber,
-      title,
       passwordHash: await hashPassword(password),
       role: "TEACHER",
       status: "PENDING",

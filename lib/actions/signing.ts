@@ -126,10 +126,10 @@ export async function signSessionAction(sessionId: string, input: SignInput): Pr
     return { ok: false, error: "The note changed while signing. Reload the page and try again." };
   }
 
-  // Remember profile details the teacher typed for next time.
+  // Remember the certification # and title on the profile so they're pre-filled next time.
   const profileUpdate: { certificationNumber?: string; title?: string } = {};
-  if (d.certificationNumber && !user.certificationNumber) profileUpdate.certificationNumber = d.certificationNumber;
-  if (d.title && !user.title) profileUpdate.title = d.title;
+  if (d.certificationNumber && d.certificationNumber !== user.certificationNumber) profileUpdate.certificationNumber = d.certificationNumber;
+  if (d.title && d.title !== user.title) profileUpdate.title = d.title;
   if (Object.keys(profileUpdate).length) await db.user.update({ where: { id: user.id }, data: profileUpdate });
   if (d.saveAsDefault && d.signature.kind !== "default") await saveDefaultSignature(user.id, user.defaultSignatureKey, png);
 

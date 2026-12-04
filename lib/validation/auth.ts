@@ -22,8 +22,6 @@ export const signupSchema = z.object({
     .max(40)
     .optional()
     .transform((v) => (v ? v : undefined)),
-  certificationNumber: z.string().trim().min(1, "Enter your SEIT certification #").max(60),
-  title: z.string().trim().min(1, "Enter your title (e.g. SEIT, Special Education Teacher)").max(80),
 });
 
 export const loginSchema = z.object({

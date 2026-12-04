@@ -185,6 +185,9 @@ export function SignDialog({
             <SignedAtClock />
           </Field>
         </div>
+        <p className="-mt-1 text-xs text-muted-foreground">
+          Your certification # and title are saved to your profile and filled in for you next time.
+        </p>
 
         <label className="flex items-start gap-3 rounded-lg border bg-muted/40 p-3 text-sm">
           <input
