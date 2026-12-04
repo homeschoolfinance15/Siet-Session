@@ -4,8 +4,8 @@
  *
  * The schema reads DATABASE_URL (pooled, runtime) and DATABASE_URL_UNPOOLED (direct, migrations).
  * Vercel's Neon integration sets those names by default, but a store connected with a custom
- * prefix (e.g. STORAGE_DATABASE_URL) or the older Vercel Postgres names (POSTGRES_URL,
- * POSTGRES_URL_NON_POOLING) would otherwise fail with P1012 "Environment variable not found".
+ * prefix (e.g. STORAGE_DATABASE_URL), Prisma Postgres (DATABASE_URL + DATABASE_URL_POOLED) or the older
+ * Vercel Postgres names (POSTGRES_URL, POSTGRES_URL_NON_POOLING) would otherwise fail with P1012 "Environment variable not found".
  *
  * - `prisma generate` never connects, so a placeholder URL is used when no database is configured
  *   (lets `npm install` succeed before a database is connected).
@@ -21,19 +21,28 @@ try {
 } catch {}
 
 const env = process.env;
-const first = (...names) => names.map((n) => env[n]).find((v) => typeof v === "string" && v.trim() !== "");
+const isPg = (v) => typeof v === "string" && /^postgres(ql)?:\/\//.test(v.trim()); // skips prisma+postgres:// (Accelerate)
+const first = (...names) => names.map((n) => env[n]).find(isPg);
 /** Values of variables whose name ends with the suffix (custom integration prefixes). */
 const bySuffix = (suffix) =>
   Object.keys(env)
-    .filter((k) => k.endsWith(suffix) && env[k])
+    .filter((k) => k.endsWith(suffix) && isPg(env[k]))
     .sort()
     .map((k) => env[k]);
 
-const pooled = first("DATABASE_URL", "POSTGRES_PRISMA_URL", "POSTGRES_URL") ?? bySuffix("_DATABASE_URL")[0] ?? bySuffix("_POSTGRES_PRISMA_URL")[0];
+// Runtime URL (pooled preferred). Prisma Postgres names its pooled URL DATABASE_URL_POOLED.
+const pooled =
+  first("DATABASE_URL_POOLED", "DATABASE_URL", "POSTGRES_PRISMA_URL", "POSTGRES_URL") ??
+  bySuffix("_DATABASE_URL_POOLED")[0] ??
+  bySuffix("_DATABASE_URL")[0] ??
+  bySuffix("_POSTGRES_PRISMA_URL")[0];
+// Migration URL (direct preferred). With Prisma Postgres, plain DATABASE_URL is the direct one.
 const direct =
   first("DATABASE_URL_UNPOOLED", "POSTGRES_URL_NON_POOLING") ??
   bySuffix("_DATABASE_URL_UNPOOLED")[0] ??
   bySuffix("_POSTGRES_URL_NON_POOLING")[0] ??
+  first("DATABASE_URL") ??
+  bySuffix("_DATABASE_URL")[0] ??
   pooled; // a direct URL is preferable for migrations, but the pooled one works for most setups
 
 const args = process.argv.slice(2);
