@@ -1,0 +1,52 @@
+export type StorageDriverName = "vercel-blob" | "local";
+
+export type StoredObjectInfo = { size: number; contentType: string };
+
+export interface StorageDriver {
+  name: StorageDriverName;
+  put(key: string, body: Uint8Array | Buffer, opts: { contentType: string }): Promise<void>;
+  /** Returns null if missing. */
+  get(key: string): Promise<{ stream: ReadableStream<Uint8Array>; size: number; contentType: string } | null>;
+  head(key: string): Promise<StoredObjectInfo | null>;
+  delete(keys: string | string[]): Promise<void>;
+  /** Short-lived URL for direct reads, or null when the driver can't presign (then stream). */
+  presignedGetUrl(key: string, ttlSec: number): Promise<string | null>;
+}
+
+/** Shared pathname conventions (also used for authorization of client uploads). */
+export const storagePaths = {
+  documentPrefix: (childId: string) => `children/${childId}/documents/`,
+  audioPrefix: (childId: string, sessionId: string) => `children/${childId}/sessions/${sessionId}/audio/`,
+  sessionFolder: (childId: string, sessionDateISO: string, startTime: string, sessionId: string) =>
+    `children/${childId}/sessions/${sessionDateISO}_${startTime.replace(":", "")}_${sessionId}`,
+  signatureForSession: (folder: string, version: number) => `${folder}/signature_v${version}.png`,
+  pdfForSession: (folder: string, version: number) => `${folder}/note_v${version}.pdf`,
+  defaultSignature: (userId: string) => `users/${userId}/default-signature-${Date.now()}.png`,
+};
+
+export const DOCUMENT_MAX_BYTES = 20 * 1024 * 1024;
+export const AUDIO_MAX_BYTES = 60 * 1024 * 1024;
+
+export const DOCUMENT_CONTENT_TYPES = [
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/heic",
+  "image/heif",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+];
+
+/** Audio formats accepted by the Gemini API (the client converts anything else to WAV). */
+export const GEMINI_AUDIO_TYPES = [
+  "audio/wav",
+  "audio/x-wav",
+  "audio/mp3",
+  "audio/mpeg",
+  "audio/aiff",
+  "audio/aac",
+  "audio/ogg",
+  "audio/flac",
+];

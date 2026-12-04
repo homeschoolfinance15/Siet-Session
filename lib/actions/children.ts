@@ -1,0 +1,204 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { requireApproved } from "@/lib/auth/dal";
+import { audit } from "@/lib/audit";
+import { findChildForUser } from "@/lib/authz";
+import { fromISODate } from "@/lib/utils";
+import { childSchema, documentCategorySchema, goalSchema } from "@/lib/validation/child";
+import { formToObject, type FormState } from "@/lib/validation/auth";
+import {
+  storage,
+  storagePaths,
+  DOCUMENT_CONTENT_TYPES,
+  DOCUMENT_MAX_BYTES,
+} from "@/lib/storage";
+
+const CHILD_KEYS = ["firstName", "lastName", "nycId", "dob", "site", "mandateFrequency", "mandateMinutes", "notes"];
+
+async function duplicateNycIdWarning(nycId: string, excludeId?: string) {
+  const dup = await db.child.count({
+    where: { nycId: { equals: nycId, mode: "insensitive" }, archivedAt: null, ...(excludeId ? { id: { not: excludeId } } : {}) },
+  });
+  return dup > 0;
+}
+
+export async function createChildAction(_prev: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireApproved();
+  const values = formToObject(fd, CHILD_KEYS);
+  const parsed = childSchema.safeParse(values);
+  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
+  const d = parsed.data;
+
+  if (fd.get("confirmDuplicate") !== "1" && (await duplicateNycIdWarning(d.nycId))) {
+    return {
+      values,
+      error: "DUPLICATE_NYC_ID",
+      message: `Another child already has NYC ID # ${d.nycId}. Double-check the number. You can still save if it's correct.`,
+    };
+  }
+
+  const child = await db.child.create({
+    data: { ...d, dob: fromISODate(d.dob), teacherId: user.id },
+  });
+  await audit({ actorId: user.id, action: "child.create", targetType: "Child", targetId: child.id });
+  redirect(`/children/${child.id}?tab=details&created=1`);
+}
+
+export async function updateChildAction(childId: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireApproved();
+  const child = await findChildForUser(user, childId);
+  if (!child) return { error: "Child not found" };
+  const values = formToObject(fd, CHILD_KEYS);
+  const parsed = childSchema.safeParse(values);
+  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
+  const d = parsed.data;
+
+  if (
+    fd.get("confirmDuplicate") !== "1" &&
+    d.nycId.toLowerCase() !== child.nycId.toLowerCase() &&
+    (await duplicateNycIdWarning(d.nycId, child.id))
+  ) {
+    return {
+      values,
+      error: "DUPLICATE_NYC_ID",
+      message: `Another child already has NYC ID # ${d.nycId}. Double-check the number. You can still save if it's correct.`,
+    };
+  }
+
+  await db.child.update({ where: { id: child.id }, data: { ...d, dob: fromISODate(d.dob) } });
+  const changed = Object.keys(d).filter((k) => {
+    const before = (child as Record<string, unknown>)[k];
+    const after = (d as Record<string, unknown>)[k];
+    return String(before instanceof Date ? before.toISOString().slice(0, 10) : before ?? "") !== String(after ?? "");
+  });
+  await audit({ actorId: user.id, action: "child.update", targetType: "Child", targetId: child.id, metadata: { changed } });
+  revalidatePath(`/children/${child.id}`);
+  redirect(`/children/${child.id}?tab=details`);
+}
+
+export async function setChildArchivedAction(childId: string, archived: boolean) {
+  const user = await requireApproved();
+  const child = await findChildForUser(user, childId);
+  if (!child) return { ok: false, error: "Child not found" };
+  await db.child.update({ where: { id: child.id }, data: { archivedAt: archived ? new Date() : null } });
+  await audit({
+    actorId: user.id,
+    action: archived ? "child.archive" : "child.unarchive",
+    targetType: "Child",
+    targetId: child.id,
+  });
+  revalidatePath("/children");
+  revalidatePath(`/children/${child.id}`);
+  return { ok: true };
+}
+
+// ---------- IEP goals ----------
+
+export async function addGoalAction(childId: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireApproved();
+  const child = await findChildForUser(user, childId);
+  if (!child) return { error: "Child not found" };
+  const values = formToObject(fd, ["area", "text"]);
+  const parsed = goalSchema.safeParse(values);
+  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
+  const goal = await db.childGoal.create({ data: { childId: child.id, ...parsed.data } });
+  await audit({ actorId: user.id, action: "goal.create", targetType: "ChildGoal", targetId: goal.id, metadata: { childId } });
+  revalidatePath(`/children/${child.id}`);
+  return { ok: true, message: "Goal added" };
+}
+
+export async function updateGoalAction(goalId: string, input: { area?: string; text?: string; active?: boolean }) {
+  const user = await requireApproved();
+  const goal = await db.childGoal.findUnique({ where: { id: goalId } });
+  if (!goal) return { ok: false, error: "Goal not found" };
+  const child = await findChildForUser(user, goal.childId);
+  if (!child) return { ok: false, error: "Goal not found" };
+  const data: { area?: z.infer<typeof goalSchema>["area"]; text?: string; active?: boolean } = {};
+  if (input.area !== undefined || input.text !== undefined) {
+    const parsed = goalSchema.safeParse({ area: input.area ?? goal.area, text: input.text ?? goal.text });
+    if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid goal" };
+    Object.assign(data, parsed.data);
+  }
+  if (typeof input.active === "boolean") data.active = input.active;
+  await db.childGoal.update({ where: { id: goal.id }, data });
+  await audit({ actorId: user.id, action: "goal.update", targetType: "ChildGoal", targetId: goal.id, metadata: { childId: child.id, ...data } });
+  revalidatePath(`/children/${child.id}`);
+  return { ok: true };
+}
+
+// ---------- Documents ----------
+
+const registerSchema = z.object({
+  childId: z.string().min(1),
+  pathname: z.string().min(1).max(500),
+  fileName: z.string().trim().min(1).max(255),
+  category: documentCategorySchema,
+  label: z.string().trim().max(160).optional(),
+});
+
+/** Called by the browser after a direct-to-storage upload finished. Verifies and records it. */
+export async function registerDocumentAction(input: z.infer<typeof registerSchema>) {
+  const user = await requireApproved();
+  const parsed = registerSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Invalid upload" };
+  const { childId, pathname, fileName, category, label } = parsed.data;
+  const child = await findChildForUser(user, childId);
+  if (!child) return { ok: false, error: "Child not found" };
+  if (!pathname.startsWith(storagePaths.documentPrefix(child.id)) || pathname.includes("..")) {
+    return { ok: false, error: "Upload path not allowed" };
+  }
+  const st = storage();
+  const info = await st.head(pathname);
+  if (!info) return { ok: false, error: "Upload not found. Please try again." };
+  const contentType = info.contentType.split(";")[0]!.trim().toLowerCase();
+  if (info.size > DOCUMENT_MAX_BYTES || !DOCUMENT_CONTENT_TYPES.includes(contentType)) {
+    await st.delete(pathname).catch(() => {});
+    return { ok: false, error: "File type or size not allowed (PDF, image or Word, max 20 MB)." };
+  }
+  const existing = await db.childDocument.findUnique({ where: { storageKey: pathname } });
+  if (existing) return { ok: true, id: existing.id };
+  const doc = await db.childDocument.create({
+    data: {
+      childId: child.id,
+      uploadedById: user.id,
+      category,
+      label: label || null,
+      fileName,
+      mimeType: contentType,
+      sizeBytes: info.size,
+      storageKey: pathname,
+    },
+  });
+  await audit({
+    actorId: user.id,
+    action: "document.upload",
+    targetType: "ChildDocument",
+    targetId: doc.id,
+    metadata: { childId: child.id, category, sizeBytes: info.size, mimeType: contentType },
+  });
+  revalidatePath(`/children/${child.id}`);
+  return { ok: true, id: doc.id };
+}
+
+export async function deleteDocumentAction(documentId: string) {
+  const user = await requireApproved();
+  const doc = await db.childDocument.findUnique({ where: { id: documentId }, include: { child: true } });
+  if (!doc) return { ok: false, error: "Not found" };
+  const child = await findChildForUser(user, doc.childId);
+  if (!child) return { ok: false, error: "Not found" };
+  await storage().delete(doc.storageKey).catch((e) => console.error("[storage] delete failed", e));
+  await db.childDocument.delete({ where: { id: doc.id } });
+  await audit({
+    actorId: user.id,
+    action: "document.delete",
+    targetType: "ChildDocument",
+    targetId: doc.id,
+    metadata: { childId: child.id, fileName: doc.fileName, category: doc.category },
+  });
+  revalidatePath(`/children/${child.id}`);
+  return { ok: true };
+}

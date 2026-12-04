@@ -28,6 +28,7 @@ export type AuditAction =
   | "document.upload"
   | "document.view"
   | "document.download"
+  | "document.delete"
   | "session.create"
   | "session.update_header"
   | "session.archive"
