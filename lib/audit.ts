@@ -3,50 +3,53 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getClientIp } from "@/lib/request";
 
-export type AuditAction =
-  | "auth.login"
-  | "auth.login_failed"
-  | "auth.logout"
-  | "auth.signup"
-  | "auth.password_reset_requested"
-  | "auth.password_reset"
-  | "auth.password_changed"
-  | "user.approve"
-  | "user.reject"
-  | "user.disable"
-  | "user.enable"
-  | "user.promote_admin"
-  | "user.demote_admin"
-  | "user.profile_update"
-  | "user.signature_update"
-  | "child.create"
-  | "child.update"
-  | "child.archive"
-  | "child.unarchive"
-  | "child.reassign"
-  | "goal.create"
-  | "goal.update"
-  | "document.upload"
-  | "document.view"
-  | "document.download"
-  | "document.delete"
-  | "session.create"
-  | "session.update_header"
-  | "session.archive"
-  | "session.ai_parse"
-  | "session.ai_transcribe"
-  | "session.sign"
-  | "session.amend"
-  | "session.download"
-  | "session.view_pdf"
-  | "share.create"
-  | "share.revoke"
-  | "share.access"
-  | "share.native"
-  | "settings.update"
-  | "export.zip"
-  | "admin.bootstrap"
-  | "cron.cleanup";
+export const AUDIT_ACTIONS = [
+  "auth.login",
+  "auth.login_failed",
+  "auth.logout",
+  "auth.signup",
+  "auth.password_reset_requested",
+  "auth.password_reset",
+  "auth.password_changed",
+  "user.approve",
+  "user.reject",
+  "user.disable",
+  "user.enable",
+  "user.promote_admin",
+  "user.demote_admin",
+  "user.profile_update",
+  "user.signature_update",
+  "child.create",
+  "child.update",
+  "child.archive",
+  "child.unarchive",
+  "child.reassign",
+  "goal.create",
+  "goal.update",
+  "document.upload",
+  "document.view",
+  "document.download",
+  "document.delete",
+  "session.create",
+  "session.update_header",
+  "session.archive",
+  "session.ai_parse",
+  "session.ai_transcribe",
+  "session.sign",
+  "session.amend",
+  "session.download",
+  "session.view_pdf",
+  "share.create",
+  "share.revoke",
+  "share.access",
+  "share.native",
+  "settings.update",
+  "export.zip",
+  "admin.bootstrap",
+  "cron.cleanup",
+] as const;
+
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 export async function audit(params: {
   actorId: string | null;
