@@ -1,0 +1,279 @@
+// Almond Tree NY – SEIT Session Notes
+// Prisma schema (PostgreSQL)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // Direct (non-pooled) URL used by `prisma migrate`. The Neon integration on Vercel sets both.
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+enum Role {
+  ADMIN
+  TEACHER
+}
+
+enum UserStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  DISABLED
+}
+
+/// Same option set as `goal_areas` on the paper form.
+enum GoalArea {
+  cognitive
+  communication_language
+  social_emotional
+  adaptive_self_help
+  fine_motor
+  gross_motor
+  pre_academic
+  play_skills
+  behavior_self_regulation
+  other
+}
+
+enum DocumentCategory {
+  IEP
+  MANDATE
+  EVALUATION
+  OTHER
+}
+
+enum SessionStatus {
+  DRAFT
+  SIGNED
+}
+
+model User {
+  id                  String     @id @default(cuid())
+  email               String     @unique
+  passwordHash        String
+  name                String
+  phone               String?
+  role                Role       @default(TEACHER)
+  status              UserStatus @default(PENDING)
+  certificationNumber String?
+  title               String?
+  defaultSignatureKey String?
+  failedLoginCount    Int        @default(0)
+  lockedUntil         DateTime?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+  approvedAt          DateTime?
+  approvedById        String?
+  approvedBy          User?      @relation("UserApprovals", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedUsers       User[]     @relation("UserApprovals")
+
+  authSessions     AuthSession[]
+  resetTokens      PasswordResetToken[]
+  children         Child[]
+  sessions         Session[]            @relation("SessionTeacher")
+  signedSessions   Session[]            @relation("SessionSigner")
+  documents        ChildDocument[]
+  shareLinks       ShareLink[]
+  auditLogs        AuditLog[]
+
+  @@index([status])
+  @@index([role])
+}
+
+/// Login session (database sessions). `id` is the SHA-256 hash of the cookie token,
+/// so a database leak does not leak usable session cookies.
+model AuthSession {
+  id         String   @id
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  ip         String?
+  userAgent  String?
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/// Fixed-window rate-limit counters (serverless-safe: no in-memory state).
+model RateLimit {
+  key         String   @id
+  count       Int
+  windowStart DateTime
+  expiresAt   DateTime
+
+  @@index([expiresAt])
+}
+
+model Child {
+  id               String    @id @default(cuid())
+  teacherId        String
+  teacher          User      @relation(fields: [teacherId], references: [id])
+  firstName        String
+  lastName         String
+  nycId            String
+  dob              DateTime  @db.Date
+  site             String?
+  mandateFrequency Int?
+  mandateMinutes   Int?
+  notes            String?
+  archivedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  goals     ChildGoal[]
+  documents ChildDocument[]
+  sessions  Session[]
+
+  @@index([teacherId])
+  @@index([nycId])
+  @@index([lastName, firstName])
+}
+
+model ChildGoal {
+  id        String   @id @default(cuid())
+  childId   String
+  child     Child    @relation(fields: [childId], references: [id])
+  area      GoalArea
+  text      String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([childId])
+}
+
+model ChildDocument {
+  id           String           @id @default(cuid())
+  childId      String
+  child        Child            @relation(fields: [childId], references: [id])
+  uploadedById String
+  uploadedBy   User             @relation(fields: [uploadedById], references: [id])
+  category     DocumentCategory
+  label        String?
+  fileName     String
+  mimeType     String
+  sizeBytes    Int
+  storageKey   String           @unique
+  createdAt    DateTime         @default(now())
+
+  @@index([childId])
+}
+
+model Session {
+  id          String        @id @default(cuid())
+  childId     String
+  child       Child         @relation(fields: [childId], references: [id])
+  teacherId   String
+  teacher     User          @relation("SessionTeacher", fields: [teacherId], references: [id])
+  sessionDate DateTime      @db.Date
+  /// "HH:mm", 24h
+  startTime   String
+  /// "HH:mm", 24h
+  endTime     String
+  site        String?
+  status      SessionStatus @default(DRAFT)
+  /// SessionNote JSON (lib/schema/sessionNote.ts)
+  formData    Json
+
+  // AI
+  transcript     String?
+  aiRawResponse  Json?
+  aiModel        String?
+  /// Field paths filled by AI that the teacher has not yet touched/confirmed.
+  aiFilledFields Json?
+  aiParsedAt     DateTime?
+  /// Pending audio upload (deleted after transcription unless keepAudio)
+  audioKey       String?
+  audioUploadedAt DateTime?
+
+  // Versioning / amendments
+  version      Int       @default(1)
+  supersedesId String?   @unique
+  supersedes   Session?  @relation("Amendment", fields: [supersedesId], references: [id])
+  supersededBy Session?  @relation("Amendment")
+  supersededAt DateTime?
+
+  // Signature
+  signedAt            DateTime?
+  signedById          String?
+  signedBy            User?     @relation("SessionSigner", fields: [signedById], references: [id])
+  signedName          String?
+  signatureKey        String?
+  certificationNumber String?
+  title               String?
+  pdfKey              String?
+  pdfSha256           String?
+
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  shareLinks ShareLink[]
+
+  @@index([childId, sessionDate])
+  @@index([teacherId, status])
+  @@index([status, updatedAt])
+}
+
+model ShareLink {
+  id          String    @id @default(cuid())
+  sessionId   String
+  session     Session   @relation(fields: [sessionId], references: [id])
+  /// SHA-256 of the random token; the raw token only exists in the URL.
+  tokenHash   String    @unique
+  createdById String
+  createdBy   User      @relation(fields: [createdById], references: [id])
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  accessCount Int       @default(0)
+  lastAccessAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([sessionId])
+}
+
+model AppSettings {
+  id                    String   @id @default("singleton")
+  geminiApiKeyEncrypted String?
+  geminiApiKeyLast4     String?
+  geminiModel           String?
+  orgName               String   @default("Almond Tree NY Inc.")
+  orgAddress            String   @default("263 Troy Ave, Brooklyn NY 11213")
+  keepAudio             Boolean  @default(false)
+  audioRetentionDays    Int      @default(30)
+  updatedAt             DateTime @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  targetType String
+  targetId   String?
+  metadata   Json     @default("{}")
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@index([targetType, targetId])
+}

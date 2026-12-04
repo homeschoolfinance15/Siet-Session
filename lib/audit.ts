@@ -1,0 +1,79 @@
+import "server-only";
+import type { Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+import { getClientIp } from "@/lib/request";
+
+export type AuditAction =
+  | "auth.login"
+  | "auth.login_failed"
+  | "auth.logout"
+  | "auth.signup"
+  | "auth.password_reset_requested"
+  | "auth.password_reset"
+  | "auth.password_changed"
+  | "user.approve"
+  | "user.reject"
+  | "user.disable"
+  | "user.enable"
+  | "user.promote_admin"
+  | "user.demote_admin"
+  | "user.profile_update"
+  | "child.create"
+  | "child.update"
+  | "child.archive"
+  | "child.unarchive"
+  | "child.reassign"
+  | "goal.create"
+  | "goal.update"
+  | "document.upload"
+  | "document.view"
+  | "document.download"
+  | "session.create"
+  | "session.update_header"
+  | "session.archive"
+  | "session.ai_parse"
+  | "session.ai_transcribe"
+  | "session.sign"
+  | "session.amend"
+  | "session.download"
+  | "session.view_pdf"
+  | "share.create"
+  | "share.revoke"
+  | "share.access"
+  | "settings.update"
+  | "export.zip"
+  | "admin.bootstrap"
+  | "cron.cleanup";
+
+export async function audit(params: {
+  actorId: string | null;
+  action: AuditAction;
+  targetType: string;
+  targetId?: string | null;
+  metadata?: Prisma.InputJsonValue;
+  ip?: string | null;
+}) {
+  try {
+    let ip = params.ip;
+    if (ip === undefined) {
+      try {
+        ip = await getClientIp();
+      } catch {
+        ip = null;
+      }
+    }
+    await db.auditLog.create({
+      data: {
+        actorId: params.actorId,
+        action: params.action,
+        targetType: params.targetType,
+        targetId: params.targetId ?? null,
+        metadata: params.metadata ?? {},
+        ip: ip ?? null,
+      },
+    });
+  } catch (e) {
+    // Audit failures must never break the user flow, but should be visible in logs.
+    console.error("[audit] failed to write", params.action, e);
+  }
+}
