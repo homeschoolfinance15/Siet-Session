@@ -229,9 +229,12 @@ export function NumberField({
 }) {
   const [text, setText] = React.useState(value == null ? "" : String(value));
   const [bad, setBad] = React.useState(false);
-  React.useEffect(() => {
-    setText((t) => (Number(t) === value && t !== "" ? t : value == null ? "" : String(value)));
-  }, [value]);
+  // Follow external value changes (e.g. AI fill) without clobbering what's being typed.
+  const [prevValue, setPrevValue] = React.useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
+    setText(Number(text) === value && text !== "" ? text : value == null ? "" : String(value));
+  }
   return (
     <span className="inline-flex items-center gap-1.5">
       <input

@@ -14,6 +14,7 @@ import { Alert } from "@/components/ui/alert";
 import { SignedNoteCard } from "@/components/sessions/signed-note-card";
 import { ShareNote } from "@/components/sessions/share-note";
 import { noteDownloadName } from "@/lib/pdf/note-file";
+import { shareLinkState } from "@/lib/share/links";
 import { formatDateUS, fullName, toISODate } from "@/lib/utils";
 
 export const metadata = { title: "Session note" };
@@ -69,6 +70,7 @@ export default async function SessionPage({ params }: { params: Promise<{ sessio
                 canCreate={!s.supersededAt && !s.archivedAt}
                 links={s.shareLinks.map((l) => ({
                   id: l.id,
+                  state: shareLinkState(l),
                   createdAt: l.createdAt.toISOString(),
                   expiresAt: l.expiresAt.toISOString(),
                   revokedAt: l.revokedAt?.toISOString() ?? null,

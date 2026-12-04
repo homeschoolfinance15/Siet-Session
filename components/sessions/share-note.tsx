@@ -13,6 +13,7 @@ import { formatDateTime } from "@/lib/utils";
 
 export type ShareLinkRow = {
   id: string;
+  state: "active" | "expired" | "revoked";
   createdAt: string;
   expiresAt: string;
   revokedAt: string | null;
@@ -22,6 +23,17 @@ export type ShareLinkRow = {
 };
 
 const DAY_OPTIONS = [1, 3, 7, 14, 30];
+
+const noopSubscribe = () => () => {};
+/** Whether this device can hand a PDF file to the OS share sheet (most phones can). */
+function canShareFiles(): boolean {
+  try {
+    const probe = new File([new Uint8Array([37])], "probe.pdf", { type: "application/pdf" });
+    return typeof navigator.share === "function" && !!navigator.canShare?.({ files: [probe] });
+  } catch {
+    return false;
+  }
+}
 
 export function ShareNote({
   sessionId,
@@ -45,16 +57,7 @@ export function ShareNote({
   const [created, setCreated] = React.useState<{ url: string; expiresAt: string } | null>(null);
   const [busy, setBusy] = React.useState<null | "native" | "create" | string>(null);
   const [copied, setCopied] = React.useState(false);
-  const [nativeFiles, setNativeFiles] = React.useState(false);
-
-  React.useEffect(() => {
-    try {
-      const probe = new File([new Uint8Array([37])], "probe.pdf", { type: "application/pdf" });
-      setNativeFiles(typeof navigator.share === "function" && !!navigator.canShare?.({ files: [probe] }));
-    } catch {
-      setNativeFiles(false);
-    }
-  }, []);
+  const nativeFiles = React.useSyncExternalStore(noopSubscribe, canShareFiles, () => false);
 
   const shareFile = async () => {
     setBusy("native");
@@ -107,7 +110,6 @@ export function ShareNote({
         `Here is the signed SEIT session note:\n\n${created.url}\n\nThis private link expires ${formatDateTime(created.expiresAt)}.`,
       )}`
     : "";
-  const now = Date.now();
 
   return (
     <>
@@ -183,7 +185,7 @@ export function ShareNote({
               <p className="text-sm font-medium">Links for this note</p>
               <ul className="flex flex-col divide-y rounded-lg border text-sm">
                 {links.map((l) => {
-                  const state = l.revokedAt ? "revoked" : new Date(l.expiresAt).getTime() <= now ? "expired" : "active";
+                  const state = l.state;
                   return (
                     <li key={l.id} className="flex items-center justify-between gap-2 p-2.5">
                       <div className="min-w-0">

@@ -50,15 +50,10 @@ export function SignDialog({
   const [saveDefault, setSaveDefault] = React.useState(!signer.hasDefaultSignature);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [now, setNow] = React.useState(() => new Date());
-
-  React.useEffect(() => {
-    if (!open) return;
-    setNow(new Date());
+  const close = () => {
     setError(null);
-    const t = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => window.clearInterval(t);
-  }, [open]);
+    onOpenChange(false);
+  };
 
   const signatureReady = method === "default" ? signer.hasDefaultSignature : method === "draw" ? !padEmpty : typed.trim().length >= 2;
 
@@ -102,7 +97,7 @@ export function SignDialog({
         localStorage.removeItem(`seit:draft:${sessionId}`);
       } catch {}
       toast.success("Note signed and locked. The PDF is ready.");
-      onOpenChange(false);
+      close();
       router.refresh();
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
@@ -113,7 +108,7 @@ export function SignDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !busy && onOpenChange(v)}>
+    <Dialog open={open} onOpenChange={(v) => !busy && (v ? onOpenChange(true) : close())}>
       <DialogContent className="sm:max-w-xl" onInteractOutside={(e) => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -187,7 +182,7 @@ export function SignDialog({
             <Input id="sign-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} />
           </Field>
           <Field id="sign-date" label="Date signed">
-            <Input id="sign-date" value={formatDateTime(now)} readOnly className="bg-muted" />
+            <SignedAtClock />
           </Field>
         </div>
 
@@ -213,7 +208,7 @@ export function SignDialog({
         )}
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
+          <Button variant="outline" onClick={close} disabled={busy}>
             Cancel
           </Button>
           <Button variant="success" size="lg" onClick={submit} disabled={busy || !certify || !signatureReady}>
@@ -223,4 +218,14 @@ export function SignDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+/** "Date signed" preview. Mounted with the dialog content, so it starts fresh each time it opens. */
+function SignedAtClock() {
+  const [now, setNow] = React.useState(() => new Date());
+  React.useEffect(() => {
+    const t = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(t);
+  }, []);
+  return <Input id="sign-date" value={formatDateTime(now)} readOnly className="bg-muted" />;
 }

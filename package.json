@@ -4,10 +4,14 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && prisma migrate deploy && next build",
     "start": "next start",
     "lint": "eslint",
-    "pdf:sample": "tsx scripts/sample-pdf.ts"
+    "pdf:sample": "tsx scripts/sample-pdf.ts",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit tests/pdf",
+    "test:e2e": "playwright test",
+    "postinstall": "prisma generate"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",

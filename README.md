@@ -1,36 +1,286 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Almond Tree SEIT Session Notes
 
-## Getting Started
+A mobile-first web app where SEIT teachers log sessions and complete the official
+**Almond Tree NY Inc. – SEIT Session Note**. A teacher types or dictates what happened, AI
+(Google Gemini, server-side only) fills in the structured form, and the teacher reviews, edits and
+signs. The signed note is saved as a PDF laid out like the paper form, which can be downloaded or
+shared. Admins approve teachers and oversee everything.
 
-First, run the development server:
+- **Stack:** Next.js 16 (App Router, TypeScript) · PostgreSQL + Prisma · Tailwind CSS v4 + shadcn-style components · Zod · `@google/genai` · `pdf-lib` · Vercel Blob (private)
+- **Hosting:** Vercel. Postgres from Neon via the Vercel Marketplace, a private Blob store, Vercel Cron, and Resend for email.
+
+---
+
+## Contents
+
+1. [What's in the app](#whats-in-the-app)
+2. [Run it locally](#run-it-locally)
+3. [Environment variables](#environment-variables)
+4. [Deploy to Vercel, step by step](#deploy-to-vercel-step-by-step)
+5. [Tests](#tests)
+6. [How things work](#how-things-work)
+7. [Project layout](#project-layout)
+
+---
+
+## What's in the app
+
+| Teachers | Admins |
+| --- | --- |
+| Sign up → "Waiting for admin approval" until approved | First admin is created from `ADMIN_EMAIL` / `ADMIN_PASSWORD` |
+| Children: profile, NYC ID (duplicate warning), DOB, site, IEP mandate, IEP goals, documents (PDF/images/DOCX up to 20 MB) | Approve, reject, disable or re-enable users; promote or demote admins |
+| Sessions: date, start and end time, site → **Draft** → **Signed** (locked) | See every teacher, child and session, with filters |
+| Describe the session by **typing** or **voice** (multiple clips, pause, re-record, playback). Voice is only transcribed, and the transcript stays editable | Reassign a child to another teacher |
+| **AI fill** turns the description into the form. AI-filled fields stay highlighted until the teacher confirms or edits them, a checklist shows missing items, and teacher edits are never silently overwritten | Settings: Gemini API key (encrypted, only the last 4 characters shown), model picker, Test connection, organization name and address, audio retention |
+| The form can always be filled in by hand, with no AI needed | Audit log viewer |
+| Review → sign by drawing, typing, or a saved signature → PDF that looks like the paper form | ZIP export of signed PDFs, with a CSV manifest |
+| Download, share the file through the phone's share sheet, or create a private link that expires and can be revoked | |
+| Amend a signed note: a new version that supersedes the original once it's signed | |
+
+---
+
+## Run it locally
+
+Requirements: Node 20+ and PostgreSQL 15+.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+```bash
+cp .env.example .env   # then fill in the values (see below)
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npx prisma migrate deploy
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+GEMINI_MOCK=1 npm run dev
+```
 
-## Learn More
+Open http://localhost:3000 and sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`. The first admin is
+created automatically on first request. Sign up as a teacher in another browser and approve them
+from **Admin → Teachers**.
 
-To learn more about Next.js, take a look at the following resources:
+- Without `BLOB_READ_WRITE_TOKEN`, files are stored on local disk in `.data/storage`. This is for development only and is refused on Vercel.
+- Without `RESEND_API_KEY`, emails (approval notices, password resets) are printed to the server console.
+- With `GEMINI_MOCK=1`, AI parsing and transcription use a deterministic stand-in, so you can try the whole flow without a Gemini key. Mock mode can't be turned on in a production deployment. To use real Gemini, leave it unset and add a key in **Admin → Settings**.
+- `npm run pdf:sample` writes sample PDFs to `.data/` so you can check the PDF layout.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Environment variables
 
-## Deploy on Vercel
+| Variable | Required | What it's for |
+| --- | --- | --- |
+| `DATABASE_URL` | ✅ | Pooled Postgres URL (Neon sets it). Used by the app at runtime. |
+| `DATABASE_URL_UNPOOLED` | ✅ | Direct (non-pooled) Postgres URL (Neon sets it). Used by `prisma migrate deploy`. |
+| `ENCRYPTION_KEY` | ✅ | 32 random bytes, base64. Encrypts the Gemini API key at rest (AES-256-GCM). **If you change it, re-enter the Gemini key.** |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | ✅ | The first admin account. Only used while there is no admin yet. Change the password after the first sign-in. |
+| `BLOB_READ_WRITE_TOKEN` | ✅ on Vercel | Set automatically when you connect a **private** Vercel Blob store. |
+| `CRON_SECRET` | ✅ on Vercel | Random string. Vercel Cron sends it as a bearer token to `/api/cron/cleanup`. |
+| `RESEND_API_KEY` | recommended | Email via Resend. Without it, emails are only logged. |
+| `MAIL_FROM` | recommended | Sender, e.g. `Almond Tree SEIT Notes <notes@your-domain.org>`. The domain must be verified in Resend. |
+| `APP_URL` | recommended | Public base URL used in emails and share links, e.g. `https://notes.almondtreeny.org`. On Vercel it falls back to the deployment URL. |
+| `AUTH_SECRET` | optional | Not used by this app's auth. Sessions are random 256-bit tokens stored only as SHA-256 hashes, so no signing secret is needed. Safe to set; it is ignored. |
+| `GEMINI_MOCK` | dev/test only | `1` turns on mock AI. Ignored when `VERCEL_ENV=production`. |
+| `TEST_DATABASE_URL` | tests | Separate database for integration tests (put it in `.env.test`). |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Generate secrets:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+Upstash isn't needed: rate limits and login lockouts are stored in Postgres, which keeps all state in one place on serverless.
+
+---
+
+## Deploy to Vercel, step by step
+
+> **Rule:** Preview deployments must never touch production data. Production and Preview each get
+> their **own database and their own Blob store**.
+
+### 1. Import the project
+
+1. Push this repository to GitHub.
+2. In Vercel: **Add New → Project** → import the repo. Keep the detected Next.js settings. The `build` script already runs `prisma generate && prisma migrate deploy && next build`, so migrations are applied on every deploy.
+3. Don't deploy yet. Set up storage first.
+
+### 2. Postgres (Neon via the Vercel Marketplace)
+
+1. Project → **Storage → Create Database → Neon (Postgres)**. Choose a US East region close to your functions (e.g. `iad1`).
+2. Connect it to the project for **Production**. Vercel adds `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct).
+3. For **Preview**, in the Neon integration settings turn on **"Create a branch for each preview deployment"**. That way every preview gets its own throwaway database branch. Alternatively, create a second Neon database and connect it to **Preview** only.
+4. Make sure the Production database's variables are scoped to **Production only** (Settings → Environment Variables).
+
+### 3. Private Blob storage (two stores)
+
+1. Project → **Storage → Create → Blob**, name it `seit-notes-prod`, choose **Private** access, and connect it to **Production** only.
+2. Create a second **private** store, `seit-notes-preview`, and connect it to **Preview** (and Development, if you use `vercel dev`).
+3. Each connection sets `BLOB_READ_WRITE_TOKEN` for its environments. Files are never public. The app serves them through authenticated routes or 5-minute presigned URLs.
+
+### 4. Environment variables
+
+Under Settings → Environment Variables, add the variables below. Use different values for **Production** and **Preview** where it matters:
+
+- `ENCRYPTION_KEY` (different for each environment)
+- `ADMIN_EMAIL`
+- `ADMIN_PASSWORD`
+- `CRON_SECRET`
+- `RESEND_API_KEY`
+- `MAIL_FROM`
+- `APP_URL` (Production only, your custom domain)
+
+### 5. Email (Resend)
+
+1. Create a Resend account, then **add and verify your domain** (it gives you DNS records to add).
+2. Create an API key and set `RESEND_API_KEY` and `MAIL_FROM` in Vercel.
+
+### 6. Deploy and set up
+
+1. Deploy. The build applies migrations.
+2. Sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`, then change the password under **Profile**.
+3. **Admin → Settings**:
+   1. Paste the Gemini API key from Google AI Studio. It's validated, encrypted and stored, and only the last 4 characters are ever shown again.
+   2. Pick a model; a Flash model is pre-selected.
+   3. Click **Test connection**.
+   4. Check the organization name and address.
+   5. Choose the audio retention policy (default: audio is deleted right after transcription).
+4. Teachers sign up at `/signup`. You approve them under **Admin → Teachers**, and they get an email when approved.
+
+### 7. Cron
+
+`vercel.json` schedules `GET /api/cron/cleanup` daily (07:17 UTC). Vercel sends `Authorization: Bearer $CRON_SECRET` automatically once `CRON_SECRET` is set. The job:
+
+- deletes audio past its retention period, or leftover audio from transcriptions that didn't finish
+- deletes share links that expired or were revoked more than 90 days ago
+- removes expired login sessions, reset tokens and rate-limit rows
+
+Each run is written to the audit log.
+
+### Function limits used
+
+- AI routes (`/api/sessions/[id]/ai/*`) have `maxDuration = 120`. Recordings larger than about 14 MB go through the Gemini Files API instead of being sent inline.
+- The ZIP export (`/api/admin/export`) streams one file at a time with `maxDuration = 300`, and is capped at 2,000 notes per export (narrow the filters for more).
+- Uploads go straight from the browser to Blob, after the server issues a token and checks ownership. Files never pass through a function.
+
+---
+
+## Tests
+
+```bash
+npm run test:unit
+```
+
+This runs the unit tests and the PDF snapshot test. It needs no database.
+
+```bash
+npm test
+```
+
+This runs the unit tests, the PDF snapshot and the integration authorization tests. The integration tests need `TEST_DATABASE_URL` in `.env.test` pointing at an empty, migrated database:
+
+```bash
+echo 'TEST_DATABASE_URL="postgresql://user:pass@localhost:5432/seit_test"' > .env.test
+```
+
+```bash
+DATABASE_URL="postgresql://user:pass@localhost:5432/seit_test" DATABASE_URL_UNPOOLED="postgresql://user:pass@localhost:5432/seit_test" npx prisma migrate deploy
+```
+
+The end-to-end happy path (Playwright, phone viewport) runs against a dev server in mock-AI mode. Point `.env` at a disposable database first, because it creates real users:
+
+```bash
+npx playwright install chromium
+```
+
+```bash
+npm run test:e2e
+```
+
+What's covered:
+
+- **Unit:**
+  - schema validation and coercion
+  - signing rules (blocking errors and soft warnings)
+  - AI merge (teacher edits are never overwritten)
+  - redaction of child identifiers, including in goal text
+  - the Gemini `responseSchema` stays in sync with the Zod schema
+  - authorization scopes
+  - encryption
+  - file naming
+- **PDF snapshot:** the text layer and its positions for a filled, signed note; overflow onto page 2 with a repeated header; amendment marking. If you change the layout on purpose, check `npm run pdf:sample`, then run `npx vitest run tests/pdf -u`.
+- **Authorization (integration):**
+  - anonymous, pending and disabled users are blocked
+  - another teacher gets 404, not 403
+  - admins can't sign for teachers, and teachers can't export
+  - signing locks the note
+  - the PDF hash matches
+  - share links and amendments are limited to the owner or an admin
+  - the server re-validates before signing
+- **E2E:** sign up → admin approves → add child and goal → new session → describe → AI fill → sign → download PDF → admin sees the teacher, the child and the signed note.
+
+---
+
+## How things work
+
+**Auth.** Email and password with bcrypt (cost 12). Database sessions use a random 256-bit token in an `httpOnly`, `SameSite=Lax`, `Secure` cookie, and only its SHA-256 hash is stored. Sessions last 30 days and slide forward with use. After 5 failed logins the account locks for 15 minutes, and logins are rate-limited per IP and per email. Disabling a user ends all their sessions immediately. Every server action and route handler checks permissions on the server, and records outside your scope return 404.
+
+**Scoping.** Teachers see only their own children and sessions. Admins see everything. Only the teacher who owns a session can edit or sign it, because signing is a personal certification. When a child is reassigned, the new teacher gets the profile, goals and documents. Past sessions stay with the teacher who ran them.
+
+**AI.**
+- Gemini is called only from the server, using `responseSchema` structured output.
+- The child's name, NYC ID and DOB are never sent:
+  - the description is redacted
+  - IEP goal texts are redacted too
+  - only goal IDs, areas, session times and the mandate go in the context
+- Output is validated with Zod. If it fails, the model is retried once with the errors, then the app falls back gracefully and the teacher fills the form by hand.
+- The transcript, the raw JSON and the model name are saved.
+- Voice recordings are converted to 16 kHz mono WAV in the browser (no ffmpeg needed), transcribed, and deleted by default.
+
+**Signing.**
+1. The editor flushes the autosave.
+2. The server re-validates the note with the same rules as the form.
+3. It renders the PDF, stores the PDF and the signature PNG under `children/{childId}/sessions/{YYYY-MM-DD}_{HHmm}_{sessionId}/note_v{n}.pdf` and records its SHA-256.
+4. It locks the note with a conditional update, so an autosave racing the signature can't change what was signed.
+
+The download name is `{LastName}_{FirstName}_SEIT_Note_{YYYY-MM-DD}_{HHmm}.pdf`, with `_v{n}` added for amendments.
+
+**Never deleted.** Children and drafts are archived, not deleted. Signed notes can't be deleted from the UI, and amendments keep the original, marked "Superseded".
+
+**Audit log.** The log covers:
+- logins and failed logins
+- signups and approvals
+- user changes
+- children, goals and documents (including views and downloads)
+- session creation, AI parsing and transcription, signing, amendments, PDF views and downloads
+- share link creation, revocation and access
+- settings changes
+- exports
+- cron runs
+
+---
+
+## Project layout
+
+```
+app/
+  (public)/            login, signup, forgot/reset password
+  (app)/               signed-in area (dashboard, children, sessions, profile, admin/*)
+  api/                 uploads, files, autosave, AI, PDF, export, cron
+  s/[token]/           public share-link page + PDF
+lib/
+  auth/                password hashing, DB sessions, data-access guards
+  ai/                  Gemini client, prompts, responseSchema, redaction, merge, mock
+  pdf/                 the PDF generator (geometry measured from the paper form)
+  schema/              session note Zod schema, paper-form labels, field paths
+  storage/             StorageDriver interface, Vercel Blob (private) + local drivers
+  validation/          Zod schemas, signing rules
+  actions/             server actions
+components/            UI (form controls, editor, signature pad, dialogs)
+prisma/                schema + migrations
+assets/                fonts (Liberation Sans, DejaVu Sans) and logo used by the PDF
+tests/                 unit, pdf, integration, e2e
+```

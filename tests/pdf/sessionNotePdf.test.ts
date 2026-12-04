@@ -1,0 +1,92 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { renderSessionNotePdf } from "@/lib/pdf/sessionNotePdf";
+import { sampleNote, samplePdfInput } from "@/lib/pdf/sample";
+
+/**
+ * PDF snapshot: the text layer (with positions rounded to whole points) must stay stable.
+ * Binary output differs run-to-run (font subset tags), so we compare what a reader sees.
+ * If you change the layout on purpose, review `npm run pdf:sample` and update with `vitest -u`.
+ */
+async function textLayer(bytes: Uint8Array) {
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const doc = await pdfjs.getDocument({ data: bytes.slice(), useSystemFonts: false }).promise;
+  const pages: string[][] = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const page = await doc.getPage(i);
+    const tc = await page.getTextContent();
+    const lines = tc.items
+      .filter((it): it is typeof it & { str: string; transform: number[] } => "str" in it && it.str.trim() !== "")
+      .map((it) => `${Math.round(it.transform[4]!)},${Math.round(792 - it.transform[5]!)} ${it.str}`);
+    pages.push(lines);
+  }
+  return pages;
+}
+
+const signature = {
+  png: new Uint8Array(readFileSync(path.join(__dirname, "fixtures/signature.png"))),
+  signedName: "Test Teacher",
+  certificationNumber: "1234567",
+  title: "SEIT",
+  signedAt: new Date("2026-11-02T15:30:00Z"),
+};
+
+describe("session note PDF", () => {
+  it("matches the text-layout snapshot for a filled, signed note", async () => {
+    const pdf = await renderSessionNotePdf(samplePdfInput(sampleNote(), { signature }));
+    const pages = await textLayer(pdf);
+    expect(pages).toHaveLength(1);
+    const all = pages.flat().join("\n");
+    // Header, every section and the certification footer, in paper-form order.
+    const order = [
+      "Almond Tree NY Inc. - SEIT Session Note",
+      "CHILD NAME",
+      "IEP GOAL AREA(S)",
+      "ACTIVITY / SETTING",
+      "STRATEGIES USED",
+      "SUPPORT GIVEN",
+      "CHILD'S OUTCOME",
+      "PROGRESS TOWARD",
+      "BEHAVIOR",
+      "COLLABORATION",
+      "CHILD'S PERFORMANCE / DATA",
+      "PLAN FOR NEXT SESSION",
+      "SEIT SIGNATURE",
+      "I certify that I provided this session as recorded.",
+    ];
+    let last = -1;
+    for (const s of order) {
+      const i = all.indexOf(s);
+      expect(i, s).toBeGreaterThan(last);
+      last = i;
+    }
+    expect(all).toContain("Sample Child");
+    expect(all).toContain("11/02/2026"); // session date
+    expect(all).toContain("1234567 / SEIT");
+    expect(all).toContain("☒"); // checked boxes
+    expect(pages[0]).toMatchSnapshot();
+  });
+
+  it("flows a long narrative onto a second page with a repeated header", async () => {
+    const n = sampleNote();
+    n.child_performance_narrative = Array.from({ length: 16 }, (_, i) => `Sentence ${i + 1} about how the child did with the activity and the support given.`).join(" ").repeat(3);
+    const pages = await textLayer(await renderSessionNotePdf(samplePdfInput(n, { signature })));
+    expect(pages.length).toBe(2);
+    const p2 = pages[1]!.join("\n");
+    expect(p2).toContain("SEIT Session Note (continued)");
+    expect(p2).toContain("Sample Child");
+    expect(p2).toContain("CHILD'S PERFORMANCE / DATA (continued)");
+    expect(p2).toContain("SEIT SIGNATURE");
+    expect(p2).toContain("Page 2 of 2");
+    // Nothing is lost: the last sentence is on page 2.
+    expect(p2).toContain("Sentence 16");
+  });
+
+  it("marks amendments", async () => {
+    const pages = await textLayer(
+      await renderSessionNotePdf(samplePdfInput(sampleNote(), { signature, version: 2, amendmentOf: { signedAt: new Date("2026-11-01T15:00:00Z") } })),
+    );
+    expect(pages[0]!.join("\n")).toMatch(/Amended note \(version 2\) – replaces the note signed 11\/01\/2026/);
+  });
+});

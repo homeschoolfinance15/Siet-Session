@@ -123,7 +123,8 @@ export function GeminiSettings({ last4, model, mock }: { last4: string | null; m
               onClick={() =>
                 run(async () => {
                   const r = await saveModelAction(selected);
-                  r.ok ? toast.success(r.message) : toast.error(r.error);
+                  if (r.ok) toast.success(r.message);
+                  else toast.error(r.error);
                 })
               }
             >
@@ -178,7 +179,8 @@ export function OrgSettings({ orgName, orgAddress }: { orgName: string; orgAddre
           onClick={() =>
             start(async () => {
               const r = await saveOrgAction({ orgName: name, orgAddress: address });
-              r.ok ? toast.success(r.message) : toast.error(r.error);
+              if (r.ok) toast.success(r.message);
+                  else toast.error(r.error);
             })
           }
         >
@@ -213,7 +215,8 @@ export function AudioSettings({ keepAudio, retentionDays }: { keepAudio: boolean
           onClick={() =>
             start(async () => {
               const r = await saveAudioSettingsAction({ keepAudio: keep, audioRetentionDays: Number(days) });
-              r.ok ? toast.success(r.message) : toast.error(r.error);
+              if (r.ok) toast.success(r.message);
+                  else toast.error(r.error);
             })
           }
         >

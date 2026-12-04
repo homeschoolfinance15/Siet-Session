@@ -110,7 +110,8 @@ export function SessionEditor({
   const [note, setNote] = React.useState<SessionNote>(initialNote);
   const [aiFilled, setAiFilled] = React.useState<string[]>(initialAiFilled);
   const [saveState, setSaveState] = React.useState<SaveState>("idle");
-  const [check, setCheck] = React.useState<SigningCheck | null>(null);
+  // Once the teacher tries to sign, problems are shown and kept live as they edit.
+  const [signAttempted, setSignAttempted] = React.useState(false);
   const [warnConfirm, setWarnConfirm] = React.useState(false);
   const [reviewedNotes, setReviewedNotes] = React.useState<number[]>([]);
   const firstRender = React.useRef(true);
@@ -119,7 +120,9 @@ export function SessionEditor({
   const dirty = React.useRef(false);
   const inflight = React.useRef<Promise<boolean> | null>(null);
   const serverStamp = React.useRef(serverUpdatedAt);
-  latest.current = { note, aiFilled };
+  React.useEffect(() => {
+    latest.current = { note, aiFilled };
+  }, [note, aiFilled]);
   React.useEffect(() => {
     if (new Date(serverUpdatedAt) > new Date(serverStamp.current)) serverStamp.current = serverUpdatedAt;
   }, [serverUpdatedAt]);
@@ -132,6 +135,8 @@ export function SessionEditor({
       if (!raw) return;
       const b = JSON.parse(raw) as { note: SessionNote; aiFilled: string[]; ts: number };
       if (b.ts > new Date(serverUpdatedAt).getTime()) {
+        // Restoring from localStorage (an external store) after hydration is intentional.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setNote(b.note);
         setAiFilled(b.aiFilled ?? []);
         toast.info("Restored changes that hadn't been saved yet.");
@@ -194,6 +199,8 @@ export function SessionEditor({
     }
     if (readOnly) return;
     dirty.current = true;
+    // This effect syncs edits to localStorage and the server; the indicator is part of that sync.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSaveState("dirty");
     try {
       localStorage.setItem(backupKey(sessionId), JSON.stringify({ note, aiFilled, ts: Date.now() }));
@@ -237,11 +244,10 @@ export function SessionEditor({
     };
   }, [readOnly, save]);
 
-  // Re-validate live once the teacher has tried to sign.
-  React.useEffect(() => {
-    if (check) setCheck(validateForSigning(note, header));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [note, header.startTime, header.endTime, header.mandateMinutes]);
+  const check: SigningCheck | null = React.useMemo(
+    () => (signAttempted ? validateForSigning(note, { startTime: header.startTime, endTime: header.endTime, mandateMinutes: header.mandateMinutes }) : null),
+    [signAttempted, note, header.startTime, header.endTime, header.mandateMinutes],
+  );
 
   const update = React.useCallback((path: string, value: unknown) => {
     setNote((n) => setIn(n, path, value));
@@ -268,7 +274,7 @@ export function SessionEditor({
 
   const runSignCheck = () => {
     const c = validateForSigning(note, header);
-    setCheck(c);
+    setSignAttempted(true);
     const errorPaths = Object.keys(c.errors);
     if (errorPaths.length) {
       toast.error(`Fix ${errorPaths.length} item${errorPaths.length > 1 ? "s" : ""} before signing`);
@@ -291,6 +297,8 @@ export function SessionEditor({
 
   return (
     <div className="flex flex-col gap-4">
+      {/* The API's callbacks read refs only when invoked from event handlers, never during render. */}
+      {/* eslint-disable-next-line react-hooks/refs */}
       {topSlot?.(api)}
 
       {/* ----- Review checklist ----- */}

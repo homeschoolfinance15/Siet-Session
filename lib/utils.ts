@@ -93,3 +93,8 @@ export function slugifyFilePart(s: string): string {
     .replace(/[^A-Za-z0-9-]+/g, "")
     .slice(0, 40) || "Child";
 }
+
+/** The moment `n` days before now. */
+export function daysAgo(n: number): Date {
+  return new Date(Date.now() - n * 24 * 3600 * 1000);
+}

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { SessionStatusBadge, UserStatusBadge } from "@/components/admin/status-badge";
 import { UserActions } from "@/components/admin/user-actions";
 import { SessionQuickActions } from "@/components/sessions/session-quick-actions";
-import { formatDateTime, formatDateUS, formatTime12, fullName, mandateLabel } from "@/lib/utils";
+import { daysAgo, formatDateTime, formatDateUS, formatTime12, fullName, mandateLabel } from "@/lib/utils";
 
 export const metadata = { title: "Teacher" };
 
@@ -24,7 +24,7 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
     },
   });
   if (!u) notFound();
-  const monthAgo = new Date(Date.now() - 30 * 24 * 3600 * 1000);
+  const monthAgo = daysAgo(30);
   const [recent, drafts, signed30, lastLogin] = await Promise.all([
     db.session.findMany({
       where: { teacherId: u.id, archivedAt: null },

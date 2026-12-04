@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/dal";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import { cn, daysAgo } from "@/lib/utils";
 
 export const metadata = { title: "Admin overview" };
 
@@ -18,7 +18,7 @@ function startOfWeekUTC() {
 export default async function AdminOverview() {
   await requireAdmin();
   const weekStart = startOfWeekUTC();
-  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000);
+  const sevenDaysAgo = daysAgo(7);
   const [teachers, pending, children, sessionsWeek, staleDrafts] = await Promise.all([
     db.user.count({ where: { role: "TEACHER", status: "APPROVED" } }),
     db.user.count({ where: { status: "PENDING" } }),

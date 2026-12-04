@@ -6,9 +6,8 @@ import { apiSession, canEditSession } from "@/lib/authz";
 import { audit } from "@/lib/audit";
 import { rateLimit } from "@/lib/rateLimit";
 import { AiError, parseSessionDescription } from "@/lib/ai/gemini";
-import { buildParseContext } from "@/lib/ai/session-context";
+import { buildParseContext, childRedactionInfo, restoreGoalTexts } from "@/lib/ai/session-context";
 import { redactChildIdentifiers } from "@/lib/ai/redact";
-import { toISODate } from "@/lib/utils";
 
 export const maxDuration = 120;
 
@@ -33,12 +32,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ sessionId: str
 
     const child = await db.child.findUniqueOrThrow({ where: { id: s.childId }, include: { goals: true } });
     const text = parsed.data.text;
-    const redacted = redactChildIdentifiers(text, {
-      firstName: child.firstName,
-      lastName: child.lastName,
-      nycId: child.nycId,
-      dobISO: toISODate(child.dob),
-    });
+    const redacted = redactChildIdentifiers(text, childRedactionInfo(child));
 
     // Save the (unredacted) description first so it is never lost, even if the AI fails.
     await db.session.update({ where: { id: s.id }, data: { transcript: text } });
@@ -60,7 +54,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ sessionId: str
         targetId: s.id,
         metadata: { model: result.model, attempts: result.attempts, ok: true, chars: text.length },
       });
-      return Response.json({ ok: true, note: result.note, aiFilled: result.aiFilled, model: result.model });
+      const note = restoreGoalTexts(result.note, child.goals);
+      return Response.json({ ok: true, note, aiFilled: result.aiFilled, model: result.model });
     } catch (e) {
       const err = e instanceof AiError ? e : new AiError("UNKNOWN");
       const raw = (e as { raw?: unknown }).raw;
