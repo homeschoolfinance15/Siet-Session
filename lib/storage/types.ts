@@ -1,5 +1,9 @@
 export type StorageDriverName = "vercel-blob" | "local";
 
+/** Shown when no file storage is connected (e.g. no Vercel Blob store on this deployment). */
+export const STORAGE_MESSAGE =
+  "File storage isn't set up yet, so files can't be saved. Ask your admin to connect a private Vercel Blob store (Vercel → Storage → Blob).";
+
 export type StoredObjectInfo = { size: number; contentType: string };
 
 export interface StorageDriver {

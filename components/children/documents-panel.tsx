@@ -11,7 +11,8 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/layout/page-header";
 import { registerDocumentAction, deleteDocumentAction } from "@/lib/actions/children";
 import { uploadToStorage, safeStorageName } from "@/lib/storage/client";
-import type { StorageDriverName } from "@/lib/storage/types";
+import { STORAGE_MESSAGE, type StorageDriverName } from "@/lib/storage/types";
+import { Alert } from "@/components/ui/alert";
 import { formatBytes } from "@/lib/utils";
 
 const MAX = 20 * 1024 * 1024;
@@ -48,7 +49,7 @@ export function DocumentsPanel({
 }: {
   childId: string;
   docs: Doc[];
-  driver: StorageDriverName;
+  driver: StorageDriverName | null;
   canEdit: boolean;
 }) {
   const router = useRouter();
@@ -61,6 +62,7 @@ export function DocumentsPanel({
 
   async function onUpload() {
     setError(null);
+    if (!driver) return setError(STORAGE_MESSAGE);
     const file = fileRef.current?.files?.[0];
     if (!file) return setError("Choose a file first.");
     if (file.size > MAX) return setError("That file is larger than 20 MB.");
@@ -90,7 +92,8 @@ export function DocumentsPanel({
 
   return (
     <div className="flex flex-col gap-4">
-      {canEdit && (
+      {canEdit && !driver && <Alert variant="warning">{STORAGE_MESSAGE}</Alert>}
+      {canEdit && driver && (
         <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">
           <p className="font-medium">Upload a document</p>
           <Field id="doc-file" label="File" hint="PDF, photo or Word document, up to 20 MB." error={error}>

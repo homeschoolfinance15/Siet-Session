@@ -16,7 +16,7 @@ export function SessionWorkspace(props: {
   header: EditorHeader;
   goals: ChildGoalOption[];
   readOnly: boolean;
-  driver: StorageDriverName;
+  driver: StorageDriverName | null;
   transcript: string;
   pristine: boolean;
   signer: SignerDefaults | null;

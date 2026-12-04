@@ -1,5 +1,5 @@
 import "server-only";
-import type { StorageDriver } from "./types";
+import { STORAGE_MESSAGE, type StorageDriver, type StorageDriverName } from "./types";
 import { localDriver } from "./local";
 import { vercelBlobDriver } from "./vercel-blob";
 
@@ -9,13 +9,18 @@ export * from "./types";
 export function storage(): StorageDriver {
   if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) return vercelBlobDriver;
   if (process.env.VERCEL) {
-    throw new Error("Blob storage is not configured. Connect a private Vercel Blob store to this project.");
+    throw new Error(STORAGE_MESSAGE);
   }
   return localDriver;
 }
 
-export function storageDriverName() {
-  return storage().name;
+/** The configured driver, or null when storage isn't set up (pages show a notice instead of crashing). */
+export function storageDriverName(): StorageDriverName | null {
+  try {
+    return storage().name;
+  } catch {
+    return null;
+  }
 }
 
 export async function readAll(stream: ReadableStream<Uint8Array>): Promise<Buffer> {

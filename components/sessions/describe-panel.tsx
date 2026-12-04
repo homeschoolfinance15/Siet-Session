@@ -8,7 +8,7 @@ import { Alert } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { uploadToStorage } from "@/lib/storage/client";
-import type { StorageDriverName } from "@/lib/storage/types";
+import { STORAGE_MESSAGE, type StorageDriverName } from "@/lib/storage/types";
 import { clipsToWav } from "@/lib/audio/wav";
 import { applyConflicts, mergeAiResult, type MergeConflict } from "@/lib/ai/merge";
 import { fieldLabel } from "@/lib/schema/labels";
@@ -32,7 +32,7 @@ export function DescribePanel({
   api: EditorApi;
   sessionId: string;
   childId: string;
-  driver: StorageDriverName;
+  driver: StorageDriverName | null;
   initialTranscript: string;
   startOpen: boolean;
 }) {
@@ -55,6 +55,10 @@ export function DescribePanel({
 
   async function transcribe() {
     setFailure(null);
+    if (!driver) {
+      setFailure({ error: `${STORAGE_MESSAGE} You can still type the description instead.`, action: "transcribe" });
+      return;
+    }
     try {
       setBusy("Preparing audio…");
       const wav = await clipsToWav(clips.map((c) => c.blob));

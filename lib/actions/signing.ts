@@ -13,7 +13,7 @@ import { validateForSigning } from "@/lib/validation/signing";
 import { renderSessionNotePdf } from "@/lib/pdf/sessionNotePdf";
 import { loadNotePdfInput } from "@/lib/pdf/note-file";
 import { decodeSignaturePng } from "@/lib/signature";
-import { readAll, storage, storagePaths } from "@/lib/storage";
+import { readAll, storage, storageDriverName, storagePaths, STORAGE_MESSAGE } from "@/lib/storage";
 import { enforceRateLimit, RateLimitError } from "@/lib/rateLimit";
 import { toISODate } from "@/lib/utils";
 
@@ -70,6 +70,7 @@ export async function signSessionAction(sessionId: string, input: SignInput): Pr
   }
 
   // ---- Signature image ----
+  if (!storageDriverName()) return { ok: false, error: STORAGE_MESSAGE };
   const st = storage();
   let png: Buffer | null = null;
   if (d.signature.kind === "default") {
