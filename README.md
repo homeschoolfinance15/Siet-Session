@@ -52,7 +52,7 @@ cp .env.example .env   # then fill in the values (see below)
 ```
 
 ```bash
-npx prisma migrate deploy
+npm run db:migrate
 ```
 
 ```bash
@@ -74,8 +74,8 @@ from **Admin → Teachers**.
 
 | Variable | Required | What it's for |
 | --- | --- | --- |
-| `DATABASE_URL` | ✅ | Pooled Postgres URL (Neon sets it). Used by the app at runtime. |
-| `DATABASE_URL_UNPOOLED` | ✅ | Direct (non-pooled) Postgres URL (Neon sets it). Used by `prisma migrate deploy`. |
+| `DATABASE_URL` | ✅ | Pooled Postgres URL (Neon sets it). Used by the app at runtime. Also accepted: `POSTGRES_PRISMA_URL`, `POSTGRES_URL`, or any `<PREFIX>_DATABASE_URL` (a store connected with a custom prefix). |
+| `DATABASE_URL_UNPOOLED` | recommended | Direct (non-pooled) Postgres URL (Neon sets it). Used by `prisma migrate deploy`. Also accepted: `POSTGRES_URL_NON_POOLING` or `<PREFIX>_DATABASE_URL_UNPOOLED`. Falls back to the pooled URL. |
 | `ENCRYPTION_KEY` | ✅ | 32 random bytes, base64. Encrypts the Gemini API key at rest (AES-256-GCM). **If you change it, re-enter the Gemini key.** |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | ✅ | The first admin account. Only used while there is no admin yet. Change the password after the first sign-in. |
 | `BLOB_READ_WRITE_TOKEN` | ✅ on Vercel | Set automatically when you connect a **private** Vercel Blob store. |
@@ -105,7 +105,7 @@ Upstash isn't needed: rate limits and login lockouts are stored in Postgres, whi
 ### 1. Import the project
 
 1. Push this repository to GitHub.
-2. In Vercel: **Add New → Project** → import the repo. Keep the detected Next.js settings. The `build` script already runs `prisma generate && prisma migrate deploy && next build`, so migrations are applied on every deploy.
+2. In Vercel: **Add New → Project** → import the repo. Keep the detected Next.js settings. The `build` script already runs `prisma generate`, `prisma migrate deploy` and `next build` (through `scripts/prisma.mjs`, which finds the database variables), so migrations are applied on every deploy.
 3. Don't deploy yet. Set up storage first.
 
 ### 2. Postgres (Neon via the Vercel Marketplace)
@@ -159,6 +159,19 @@ Under Settings → Environment Variables, add the variables below. Use different
 - removes expired login sessions, reset tokens and rate-limit rows
 
 Each run is written to the audit log.
+
+### Troubleshooting the build
+
+**`Error: Environment variable not found: DATABASE_URL_UNPOOLED` (P1012)**, or
+**`✖ No database is configured for the "preview" environment`**: the deployment's environment has no
+database connected. Usually this is a Preview deployment while Neon is connected to Production only.
+Go to Project → **Storage**, open the Neon database (or create a second one for Preview) and
+connect it to the environment named in the error, then **Redeploy**. If you connected the store with
+a custom prefix (e.g. `STORAGE_`), that's fine: `STORAGE_DATABASE_URL` and
+`STORAGE_DATABASE_URL_UNPOOLED` are picked up automatically.
+
+Environment variables only apply to deployments built *after* they're set, so always redeploy after
+connecting storage.
 
 ### Function limits used
 
