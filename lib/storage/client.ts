@@ -1,5 +1,5 @@
 "use client";
-import { upload } from "@vercel/blob/client";
+import { uploadPresigned } from "@vercel/blob/client";
 import type { StorageDriverName } from "./types";
 
 export type ClientUploadPayload = { kind: "document"; childId: string } | { kind: "audio"; sessionId: string };
@@ -18,7 +18,7 @@ export function safeStorageName(name: string, fallbackExt = "") {
 
 /**
  * Uploads a file straight from the browser to private storage.
- * Production: Vercel Blob client upload (token from /api/uploads). Dev: local route.
+ * Production: Vercel Blob presigned upload (URL from /api/uploads). Dev: local route.
  */
 export async function uploadToStorage(opts: {
   driver: StorageDriverName;
@@ -29,15 +29,23 @@ export async function uploadToStorage(opts: {
   onProgress?: (pct: number) => void;
 }): Promise<{ pathname: string }> {
   if (opts.driver === "vercel-blob") {
-    const r = await upload(opts.pathname, opts.file, {
-      access: "private",
-      handleUploadUrl: "/api/uploads",
-      clientPayload: JSON.stringify(opts.payload),
-      contentType: opts.contentType,
-      multipart: opts.file.size > 8 * 1024 * 1024,
-      onUploadProgress: (e) => opts.onProgress?.(e.percentage),
-    });
-    return { pathname: r.pathname };
+    try {
+      const r = await uploadPresigned(opts.pathname, opts.file, {
+        access: "private",
+        handleUploadUrl: "/api/uploads",
+        clientPayload: JSON.stringify(opts.payload),
+        contentType: opts.contentType,
+        multipart: opts.file.size > 8 * 1024 * 1024,
+        onUploadProgress: (e) => opts.onProgress?.(e.percentage),
+      });
+      return { pathname: r.pathname };
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "";
+      if (/presigned URL|client token|blob credentials/i.test(msg)) {
+        throw new Error("The upload couldn't start. Check that a private Blob store is connected to this project, then try again.");
+      }
+      throw e;
+    }
   }
   const qs = new URLSearchParams({ pathname: opts.pathname, payload: JSON.stringify(opts.payload) });
   const res = await fetch(`/api/uploads/local?${qs}`, {
