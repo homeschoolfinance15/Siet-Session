@@ -28,10 +28,20 @@ async function duplicateNycIdWarning(nycId: string, excludeId?: string) {
 
 export async function createChildAction(_prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireApproved();
-  const values = formToObject(fd, CHILD_KEYS);
+  const values = formToObject(fd, [...CHILD_KEYS, "teacherId"]);
   const parsed = childSchema.safeParse(values);
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
   const d = parsed.data;
+
+  // Teachers add children to their own caseload; admins choose the teacher.
+  let teacherId = user.id;
+  if (user.role === "ADMIN") {
+    const chosen = values.teacherId
+      ? await db.user.findFirst({ where: { id: values.teacherId, status: "APPROVED" }, select: { id: true } })
+      : null;
+    if (!chosen) return { fieldErrors: { teacherId: ["Choose an approved teacher"] }, values };
+    teacherId = chosen.id;
+  }
 
   if (fd.get("confirmDuplicate") !== "1" && (await duplicateNycIdWarning(d.nycId))) {
     return {
@@ -42,9 +52,10 @@ export async function createChildAction(_prev: FormState, fd: FormData): Promise
   }
 
   const child = await db.child.create({
-    data: { ...d, dob: fromISODate(d.dob), teacherId: user.id },
+    data: { ...d, dob: fromISODate(d.dob), teacherId },
   });
-  await audit({ actorId: user.id, action: "child.create", targetType: "Child", targetId: child.id });
+  await audit({ actorId: user.id, action: "child.create", targetType: "Child", targetId: child.id, metadata: { teacherId } });
+  revalidatePath("/admin/children");
   redirect(`/children/${child.id}?tab=details&created=1`);
 }
 

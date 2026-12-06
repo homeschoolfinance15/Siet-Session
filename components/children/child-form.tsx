@@ -6,6 +6,7 @@ import { Field } from "@/components/ui/field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/auth/submit-button";
+import { NativeSelect } from "@/components/ui/select";
 import type { FormState } from "@/lib/validation/auth";
 import { AlertTriangle } from "lucide-react";
 
@@ -18,6 +19,7 @@ type Values = {
   mandateFrequency?: string;
   mandateMinutes?: string;
   notes?: string;
+  teacherId?: string;
 };
 
 export function ChildForm({
@@ -25,11 +27,14 @@ export function ChildForm({
   initial,
   submitLabel,
   cancelHref,
+  teachers,
 }: {
   action: (prev: FormState, fd: FormData) => Promise<FormState>;
   initial?: Values;
   submitLabel: string;
   cancelHref: string;
+  /** Admins only: choose which teacher the child is assigned to. */
+  teachers?: { id: string; name: string; role: string }[];
 }) {
   const [state, formAction] = useActionState(action, {});
   const confirmRef = useRef<HTMLInputElement>(null);
@@ -62,6 +67,19 @@ export function ChildForm({
             </div>
           </div>
         </Alert>
+      )}
+      {teachers && (
+        <Field id="teacherId" label="Teacher" required hint="The teacher who will run this child's sessions. You can reassign later." error={fe.teacherId}>
+          <NativeSelect id="teacherId" name="teacherId" defaultValue={v.teacherId ?? ""} aria-invalid={!!fe.teacherId}>
+            <option value="">Choose a teacher…</option>
+            {teachers.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+                {t.role === "ADMIN" ? " (admin)" : ""}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="firstName" label="First name" required error={fe.firstName}>

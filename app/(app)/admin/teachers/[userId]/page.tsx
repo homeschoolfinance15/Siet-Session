@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Plus } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/dal";
 import { PageHeader } from "@/components/layout/page-header";
@@ -120,8 +121,15 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
           </CardContent>
         </Card>
         <Card className="lg:col-span-3">
-          <CardHeader>
+          <CardHeader className="flex-row items-center justify-between">
             <CardTitle>Children</CardTitle>
+            {u.status === "APPROVED" && (
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/children/new?teacher=${u.id}`}>
+                  <Plus /> Add child
+                </Link>
+              </Button>
+            )}
           </CardHeader>
           <CardContent>
             {u.children.length === 0 ? (

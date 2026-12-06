@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { GoalsManager } from "@/components/children/goals-manager";
 import { DocumentsPanel } from "@/components/children/documents-panel";
 import { SessionsTab } from "@/components/sessions/sessions-tab";
+import { ReassignChild } from "@/components/admin/reassign-child";
 import { cn, formatDateUS, fullName, mandateLabel } from "@/lib/utils";
 
 export async function generateMetadata() {
@@ -77,18 +78,24 @@ export default async function ChildPage({
 
       {tab === "sessions" && <SessionsTab user={user} child={child} />}
 
-      {tab === "details" && <DetailsTab childId={child.id} canEdit={canEdit} />}
+      {tab === "details" && <DetailsTab childId={child.id} canEdit={canEdit} isAdmin={user.role === "ADMIN"} />}
 
       {tab === "documents" && <DocumentsTab childId={child.id} canEdit={canEdit} />}
     </>
   );
 }
 
-async function DetailsTab({ childId, canEdit }: { childId: string; canEdit: boolean }) {
+async function DetailsTab({ childId, canEdit, isAdmin }: { childId: string; canEdit: boolean; isAdmin: boolean }) {
   const child = await db.child.findUniqueOrThrow({
     where: { id: childId },
-    include: { goals: { orderBy: [{ active: "desc" }, { createdAt: "asc" }] } },
+    include: {
+      goals: { orderBy: [{ active: "desc" }, { createdAt: "asc" }] },
+      teacher: { select: { id: true, name: true } },
+    },
   });
+  const teachers = isAdmin
+    ? await db.user.findMany({ where: { status: "APPROVED" }, select: { id: true, name: true }, orderBy: { name: "asc" } })
+    : [];
   const rows: [string, string][] = [
     ["Name", fullName(child)],
     ["NYC ID #", child.nycId],
@@ -117,6 +124,15 @@ async function DetailsTab({ childId, canEdit }: { childId: string; canEdit: bool
                 <dd className="text-sm">{v}</dd>
               </div>
             ))}
+            <div className="sm:col-span-2">
+              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Teacher</dt>
+              <dd className="flex flex-wrap items-center gap-3 text-sm">
+                {child.teacher.name}
+                {isAdmin && (
+                  <ReassignChild childId={child.id} childName={fullName(child)} currentTeacherId={child.teacher.id} teachers={teachers} />
+                )}
+              </dd>
+            </div>
             <div className="sm:col-span-2">
               <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Notes</dt>
               <dd className="whitespace-pre-wrap text-sm">{child.notes || "—"}</dd>

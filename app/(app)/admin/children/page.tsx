@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
-import { Filter } from "lucide-react";
+import { Filter, Pencil, Plus } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/dal";
 import { PageHeader, EmptyState } from "@/components/layout/page-header";
@@ -50,7 +50,17 @@ export default async function AdminChildrenPage({ searchParams }: { searchParams
 
   return (
     <>
-      <PageHeader title="All children" description={`${children.length} ${archived === "1" ? "archived" : "active"} child${children.length === 1 ? "" : "ren"}`} />
+      <PageHeader
+        title="All children"
+        description={`${children.length} ${archived === "1" ? "archived" : "active"} child${children.length === 1 ? "" : "ren"}`}
+        actions={
+          <Button asChild>
+            <Link href={teacher ? `/children/new?teacher=${teacher}` : "/children/new"}>
+              <Plus /> Add child
+            </Link>
+          </Button>
+        }
+      />
       <Card className="mb-4 p-4">
         <form className="grid gap-3 sm:grid-cols-4" method="get">
           <div className="flex flex-col gap-1.5 sm:col-span-2">
@@ -97,9 +107,14 @@ export default async function AdminChildrenPage({ searchParams }: { searchParams
                   {c.sessions[0] ? ` · last session ${formatDateUS(c.sessions[0].sessionDate)}` : ""}
                 </p>
               </Link>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button asChild size="sm" variant="ghost">
                   <Link href={`/admin/sessions?child=${c.id}`}>Sessions</Link>
+                </Button>
+                <Button asChild size="sm" variant="outline">
+                  <Link href={`/children/${c.id}?tab=details`}>
+                    <Pencil /> Details &amp; goals
+                  </Link>
                 </Button>
                 <ReassignChild childId={c.id} childName={fullName(c)} currentTeacherId={c.teacher.id} teachers={teachers} />
               </div>
