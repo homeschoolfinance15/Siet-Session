@@ -36,6 +36,8 @@ export const AUDIT_ACTIONS = [
   "session.update_header",
   "session.archive",
   "session.delete",
+  "session.narrative_save",
+  "session.narrative_delete",
   "session.ai_parse",
   "session.ai_transcribe",
   "session.sign",

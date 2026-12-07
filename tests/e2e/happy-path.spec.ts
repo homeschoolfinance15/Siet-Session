@@ -85,7 +85,7 @@ test("teacher signs a note end to end; admin sees it", async ({ browser, page })
   await dialog.getByLabel("Title").fill("SEIT");
   await dialog.getByText("I certify that I provided this session as recorded.").click();
   await dialog.getByRole("button", { name: /Sign & lock/ }).click();
-  await expect(page.getByText("Signed note")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Signed note", { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("textbox", { name: "Child's performance / data" })).toBeDisabled();
 
   // 6. Download the PDF
@@ -106,7 +106,7 @@ test("teacher signs a note end to end; admin sees it", async ({ browser, page })
   await admin.goto(`/admin/sessions?q=${child.last}&status=SIGNED`);
   await expect(admin.getByText(`${child.first} ${child.last}`)).toBeVisible();
   await admin.getByText(`${child.first} ${child.last}`).click();
-  await expect(admin.getByText("Signed note")).toBeVisible();
+  await expect(admin.getByText("Signed note", { exact: true })).toBeVisible();
   const pdf = await admin.request.get(admin.url().replace(/\/sessions\/(\w+).*/, "/api/sessions/$1/pdf"));
   expect(pdf.status()).toBe(200);
   expect(pdf.headers()["content-type"]).toBe("application/pdf");

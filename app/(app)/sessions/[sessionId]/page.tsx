@@ -13,6 +13,7 @@ import { SessionWorkspace } from "@/components/sessions/session-workspace";
 import { Alert } from "@/components/ui/alert";
 import { SignedNoteCard } from "@/components/sessions/signed-note-card";
 import { DeleteSessionButton } from "@/components/sessions/delete-session-button";
+import { SessionNarrativeCard } from "@/components/sessions/session-narrative-card";
 import { ShareNote } from "@/components/sessions/share-note";
 import { noteDownloadName } from "@/lib/pdf/note-file";
 import { shareLinkState } from "@/lib/share/links";
@@ -33,9 +34,13 @@ export default async function SessionPage({ params }: { params: Promise<{ sessio
       supersedes: { select: { id: true, version: true } },
       supersededBy: { select: { id: true, status: true, version: true, archivedAt: true } },
       shareLinks: { orderBy: { createdAt: "desc" }, take: 20, include: { createdBy: { select: { name: true } } } },
+      narrative: true,
     },
   });
   const editable = canEditSession(user, s);
+  const narrativeBy = s.narrative?.updatedById
+    ? ((await db.user.findUnique({ where: { id: s.narrative.updatedById }, select: { name: true } }))?.name ?? null)
+    : null;
   const note = coerceSessionNote(s.formData);
   const aiFilled = Array.isArray(s.aiFilledFields) ? (s.aiFilledFields as string[]) : [];
 
@@ -122,6 +127,19 @@ export default async function SessionPage({ params }: { params: Promise<{ sessio
             ) : undefined
           }
         />
+        <SessionNarrativeCard
+          sessionId={s.id}
+          canEdit={s.teacherId === user.id || user.role === "ADMIN"}
+          initial={
+            s.narrative
+              ? {
+                  text: s.narrative.text,
+                  updatedAt: s.narrative.updatedAt.toISOString(),
+                  updatedBy: narrativeBy,
+                }
+              : null
+          }
+        />
         <SessionWorkspace
           sessionId={s.id}
           childId={s.childId}
@@ -131,7 +149,7 @@ export default async function SessionPage({ params }: { params: Promise<{ sessio
           initialNote={note}
           initialAiFilled={aiFilled}
           serverUpdatedAt={s.updatedAt.toISOString()}
-          header={{ startTime: s.startTime, endTime: s.endTime, mandateMinutes: s.child.mandateMinutes, childFirstName: s.child.firstName }}
+          header={{ startTime: s.startTime, endTime: s.endTime, mandateMinutes: s.child.mandateMinutes }}
           goals={s.child.goals.map((g) => ({ id: g.id, area: g.area, text: g.text }))}
           readOnly={!editable}
           signer={

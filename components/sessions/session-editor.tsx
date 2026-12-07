@@ -52,14 +52,12 @@ import {
 import { clearAiPaths, getIn, isFilled, setIn } from "@/lib/schema/paths";
 import { validateForSigning, type SigningCheck } from "@/lib/validation/signing";
 import { cn, durationMinutes } from "@/lib/utils";
-import { NarrativeGenerator } from "./narrative-generator";
+import { registerDraftFlush } from "@/lib/draft-flush";
 
 export type EditorHeader = {
   startTime: string;
   endTime: string;
   mandateMinutes: number | null;
-  /** Used by the narrative generator ("Dina received a direct SEIT session…"). */
-  childFirstName?: string;
 };
 
 export type ChildGoalOption = { id: string; area: (typeof GOAL_AREAS)[number]; text: string };
@@ -193,6 +191,15 @@ export function SessionEditor({
     },
     [readOnly, sessionId],
   );
+
+  // Other cards on the page (session narrative) can ask for an immediate save.
+  React.useEffect(() => {
+    registerDraftFlush(async () => {
+      if (timer.current) window.clearTimeout(timer.current);
+      return save();
+    });
+    return () => registerDraftFlush(null);
+  }, [save]);
 
   // Debounced autosave + immediate local backup on every change.
   React.useEffect(() => {
@@ -679,29 +686,6 @@ export function SessionEditor({
         <FieldShell anchor="field-child_performance_narrative" ai={isAi("child_performance_narrative")} onConfirmAi={() => confirmAi("child_performance_narrative")} error={err("child_performance_narrative")}>
           <Textarea aria-label="Child's performance / data" rows={7} value={note.child_performance_narrative ?? ""} onChange={(e) => update("child_performance_narrative", e.target.value || null)} maxLength={8000} disabled={dis} />
         </FieldShell>
-        {!dis && (
-          <div className="flex flex-wrap items-center gap-2">
-            <NarrativeGenerator
-              note={note}
-              context={{ childName: header.childFirstName, minutes: durationMinutes(header.startTime, header.endTime) }}
-              current={note.child_performance_narrative ?? ""}
-              onApply={(text) => update("child_performance_narrative", text)}
-            />
-            {(note.child_performance_narrative ?? "").trim() && (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  if (window.confirm("Clear the narrative? You can write or generate it again.")) update("child_performance_narrative", null);
-                }}
-              >
-                <Trash2 /> Clear
-              </Button>
-            )}
-            <p className="text-xs text-muted-foreground">Builds a draft from your answers above; you review it before it&apos;s added.</p>
-          </div>
-        )}
       </FormSection>
       <FormSection id="sec-plan" title={SECTION_LABELS.plan_for_next_session.title} caption={SECTION_LABELS.plan_for_next_session.caption}>
         <FieldShell anchor="field-plan_for_next_session" ai={isAi("plan_for_next_session")} onConfirmAi={() => confirmAi("plan_for_next_session")}>

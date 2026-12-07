@@ -226,10 +226,23 @@ model Session {
   updatedAt  DateTime  @updatedAt
 
   shareLinks ShareLink[]
+  narrative  SessionNarrative?
 
   @@index([childId, sessionDate])
   @@index([teacherId, status])
   @@index([status, updatedAt])
+}
+
+/// Session narrative built from the form (no AI) and approved/edited by the teacher.
+/// Kept apart from Session so saving it never changes the note's updatedAt (draft conflict checks)
+/// and never touches the signed note or its PDF.
+model SessionNarrative {
+  sessionId   String   @id
+  session     Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  text        String
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
 
 model ShareLink {
