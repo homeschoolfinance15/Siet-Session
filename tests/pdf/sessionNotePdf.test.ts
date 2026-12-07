@@ -83,6 +83,20 @@ describe("session note PDF", () => {
     expect(p2).toContain("Sentence 16");
   });
 
+  it("prints the session narrative as the last section, right above the signature", async () => {
+    const pages = await textLayer(
+      await renderSessionNotePdf(samplePdfInput(sampleNote(), { signature, narrative: "Sample received a direct SEIT session.\n\nNo behavioral concerns were noted." })),
+    );
+    const all = pages.flat().join("\n");
+    const at = (s: string) => all.indexOf(s);
+    expect(at("SESSION NARRATIVE")).toBeGreaterThan(at("PLAN FOR NEXT SESSION"));
+    expect(at("No behavioral concerns were noted.")).toBeGreaterThan(at("SESSION NARRATIVE"));
+    expect(at("SEIT SIGNATURE")).toBeGreaterThan(at("No behavioral concerns were noted."));
+    // No narrative, no box.
+    const plain = (await textLayer(await renderSessionNotePdf(samplePdfInput(sampleNote(), { signature })))).flat().join("\n");
+    expect(plain).not.toContain("SESSION NARRATIVE");
+  });
+
   it("marks amendments", async () => {
     const pages = await textLayer(
       await renderSessionNotePdf(samplePdfInput(sampleNote(), { signature, version: 2, amendmentOf: { signedAt: new Date("2026-11-01T15:00:00Z") } })),

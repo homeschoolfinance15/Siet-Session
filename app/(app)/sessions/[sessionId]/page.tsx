@@ -129,7 +129,8 @@ export default async function SessionPage({ params }: { params: Promise<{ sessio
         />
         <SessionNarrativeCard
           sessionId={s.id}
-          canEdit={s.teacherId === user.id || user.role === "ADMIN"}
+          canEdit={s.status === "DRAFT" && (s.teacherId === user.id || user.role === "ADMIN")}
+          signed={s.status === "SIGNED"}
           initial={
             s.narrative
               ? {

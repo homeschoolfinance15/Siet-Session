@@ -14,16 +14,19 @@ type Mode = { kind: "view" } | { kind: "edit"; text: string; fresh: boolean; thi
 
 /**
  * Session narrative: built from the form's answers with fixed rules (no AI), then reviewed,
- * edited and approved by the teacher. Stored with the session, separate from the note/PDF.
+ * edited and approved by the teacher. Printed as the last section of the PDF when the note is signed.
  */
 export function SessionNarrativeCard({
   sessionId,
   initial,
   canEdit,
+  signed = false,
 }: {
   sessionId: string;
   initial: { text: string; updatedAt: string; updatedBy: string | null } | null;
   canEdit: boolean;
+  /** Signed notes: the narrative is in the signed PDF and can only change through an amendment. */
+  signed?: boolean;
 }) {
   const router = useRouter();
   const [saved, setSaved] = React.useState(initial);
@@ -77,7 +80,9 @@ export function SessionNarrativeCard({
             Session narrative
           </h2>
           <p className="text-xs text-muted-foreground">
-            Built from the answers in the form below (no AI). Separate from the signed note and its PDF.
+            {signed
+              ? "Printed at the end of the signed PDF. To change it, use Amend."
+              : "Built from the answers in the form below (no AI). Goes at the end of the note's PDF when you sign."}
           </p>
         </div>
         {canEdit && mode.kind === "view" && (
@@ -138,7 +143,7 @@ export function SessionNarrativeCard({
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
-          {canEdit ? "No narrative yet. Fill in the form, then tap “Build narrative”." : "No narrative yet."}
+          {canEdit ? "No narrative yet. Fill in the form, then tap “Build narrative”." : signed ? "This note was signed without a narrative." : "No narrative yet."}
         </p>
       )}
     </section>

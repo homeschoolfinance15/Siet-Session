@@ -1,7 +1,7 @@
 /**
  * Builds a session narrative from the filled-in form, with plain rules (no AI / LLM).
- * The same form always gives the same text. The teacher reviews and edits it before it
- * goes into the "Child's performance / data" box. Runs in the browser and on the server.
+ * The same form always gives the same text. The teacher reviews, edits and approves it; it's
+ * stored with the session and printed as the last section of the note's PDF when signed.
  */
 import type { SessionNote } from "./schema/sessionNote";
 import {

@@ -19,7 +19,7 @@ export function noteDownloadName(s: {
 export async function loadNotePdfInput(sessionId: string, signature: NotePdfInput["signature"]): Promise<NotePdfInput> {
   const s = await db.session.findUniqueOrThrow({
     where: { id: sessionId },
-    include: { child: true, teacher: { select: { name: true } }, supersedes: { select: { signedAt: true } } },
+    include: { child: true, teacher: { select: { name: true } }, supersedes: { select: { signedAt: true } }, narrative: { select: { text: true } } },
   });
   const settings = await db.appSettings.findUnique({ where: { id: "singleton" } });
   return {
@@ -32,6 +32,7 @@ export async function loadNotePdfInput(sessionId: string, signature: NotePdfInpu
     endTime: s.endTime,
     mandate: { frequency: s.child.mandateFrequency, minutes: s.child.mandateMinutes },
     note: coerceSessionNote(s.formData),
+    narrative: s.narrative?.text ?? null,
     signature,
     version: s.version,
     amendmentOf: s.supersedes?.signedAt ? { signedAt: s.supersedes.signedAt } : null,

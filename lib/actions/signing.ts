@@ -37,6 +37,9 @@ export type SignResult =
   | { ok: true; signedAt: string }
   | { ok: false; error: string; errors?: Record<string, string>; warnings?: { path: string; message: string }[] };
 
+/** Thrown inside the signing transaction to roll it back. */
+class NarrativeChanged extends Error {}
+
 export async function signSessionAction(sessionId: string, input: SignInput): Promise<SignResult> {
   const user = await requireApproved();
   const parsed = signInput.safeParse(input);
@@ -100,7 +103,8 @@ export async function signSessionAction(sessionId: string, input: SignInput): Pr
   await st.put(pdfKey, pdf, { contentType: "application/pdf" });
 
   // ---- Lock atomically: only if still the same unsigned draft we validated ----
-  const locked = await db.$transaction(async (tx) => {
+  const locked = await db
+    .$transaction(async (tx) => {
     const r = await tx.session.updateMany({
       where: { id: s.id, status: "DRAFT", updatedAt: s.updatedAt, supersededAt: null, archivedAt: null },
       data: {
@@ -117,11 +121,17 @@ export async function signSessionAction(sessionId: string, input: SignInput): Pr
       },
     });
     if (r.count !== 1) return false;
+    const n = await tx.sessionNarrative.findUnique({ where: { sessionId: s.id }, select: { text: true } });
+    if ((n?.text ?? null) !== (pdfInput.narrative ?? null)) throw new NarrativeChanged();
     if (s.supersedesId) {
       await tx.session.update({ where: { id: s.supersedesId }, data: { supersededAt: signedAt } });
     }
     return true;
-  });
+  })
+    .catch((e) => {
+      if (e instanceof NarrativeChanged) return false;
+      throw e;
+    });
   if (!locked) {
     await st.delete([pdfKey, signatureKey]).catch(() => {});
     return { ok: false, error: "The note changed while signing. Reload the page and try again." };
@@ -217,6 +227,8 @@ export async function createAmendmentAction(sessionId: string): Promise<{ ok: fa
       supersedesId: s.id,
     },
   });
+  const narrative = await db.sessionNarrative.findUnique({ where: { sessionId: s.id }, select: { text: true } });
+  if (narrative) await db.sessionNarrative.create({ data: { sessionId: amendment.id, text: narrative.text, updatedById: user.id } });
   await audit({
     actorId: user.id,
     action: "session.amend",

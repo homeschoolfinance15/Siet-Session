@@ -54,6 +54,8 @@ export type NotePdfInput = {
   endTime: string;
   mandate: { frequency: number | null; minutes: number | null };
   note: SessionNote;
+  /** The teacher-approved session narrative; printed as the last section, above the signature. */
+  narrative?: string | null;
   signature: {
     png: Uint8Array;
     signedName: string;
@@ -683,6 +685,8 @@ export async function renderSessionNotePdf(input: NotePdfInput): Promise<Uint8Ar
 
   ruledBox(SECTION_LABELS.child_performance_narrative.title, SECTION_LABELS.child_performance_narrative.caption, note.child_performance_narrative, 5, 4);
   ruledBox(SECTION_LABELS.plan_for_next_session.title, SECTION_LABELS.plan_for_next_session.caption, note.plan_for_next_session, 2, 3);
+  const narrative = input.narrative?.trim();
+  if (narrative) ruledBox("SESSION NARRATIVE", "Built from this note's answers and approved by the SEIT.", narrative, 2, 3);
 
   // ----- Signature block + footer (kept together) -----
   const SIG_H = 40;

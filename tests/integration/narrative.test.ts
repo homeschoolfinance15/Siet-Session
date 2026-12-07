@@ -77,6 +77,24 @@ describe.skipIf(!hasDb)("session narrative (integration)", async () => {
     expect(await db.sessionNarrative.count({ where: { sessionId: ids.session } })).toBe(0);
   });
 
+  it("is locked once the note is signed and carried into an amendment", async () => {
+    as("teacherA");
+    await saveSessionNarrativeAction(ids.session, "Signed narrative.");
+    await db.session.update({ where: { id: ids.session }, data: { status: "SIGNED", signedAt: new Date() } });
+    expect(await saveSessionNarrativeAction(ids.session, "Changed after signing.")).toMatchObject({ ok: false });
+    expect(await deleteSessionNarrativeAction(ids.session)).toMatchObject({ ok: false });
+    as("admin");
+    expect(await saveSessionNarrativeAction(ids.session, "Admin change.")).toMatchObject({ ok: false });
+    as("teacherA");
+    const { createAmendmentAction } = await import("@/lib/actions/signing");
+    await createAmendmentAction(ids.session).catch(() => {}); // redirect() throws
+    const v2 = await db.session.findUniqueOrThrow({ where: { supersedesId: ids.session }, include: { narrative: true } });
+    expect(v2.narrative?.text).toBe("Signed narrative.");
+    expect(await saveSessionNarrativeAction(v2.id, "Amended narrative.")).toMatchObject({ ok: true });
+    await db.session.delete({ where: { id: v2.id } });
+    await db.session.update({ where: { id: ids.session }, data: { status: "DRAFT", signedAt: null } });
+  });
+
   it("is removed with its session", async () => {
     as("teacherA");
     await saveSessionNarrativeAction(ids.session, "Will be deleted with the session.");
