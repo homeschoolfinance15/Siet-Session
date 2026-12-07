@@ -33,6 +33,8 @@ shared. Admins approve teachers and oversee everything.
 | Describe the session by **typing** or **voice** (multiple clips, pause, re-record, playback). Voice is only transcribed, and the transcript stays editable | Reassign a child to another teacher |
 | **AI fill** turns the description into the form. AI-filled fields stay highlighted until the teacher confirms or edits them, a checklist shows missing items, and teacher edits are never silently overwritten | Settings: Gemini API key (encrypted, only the last 4 characters shown), model picker, Test connection, organization name and address, audio retention |
 | The form can always be filled in by hand, with no AI needed | Audit log viewer |
+| **Write narrative from form**: builds the "Child's performance / data" text from the answers with fixed rules (no AI). The teacher edits it, then replaces or adds to the box; it's saved with the note | Add children for any teacher; edit details, goals and documents; delete children, drafts and signed notes (type `DELETE`) |
+| Delete own drafts; delete own children that have no signed notes (type the name); edit a document's label/category or delete it | |
 | Review → sign by drawing, typing, or a saved signature → PDF that looks like the paper form | ZIP export of signed PDFs, with a CSV manifest |
 | Download, share the file through the phone's share sheet, or create a private link that expires and can be revoked | |
 | Amend a signed note: a new version that supersedes the original once it's signed | |

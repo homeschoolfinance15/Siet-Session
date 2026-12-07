@@ -13,6 +13,7 @@ import { GoalsManager } from "@/components/children/goals-manager";
 import { DocumentsPanel } from "@/components/children/documents-panel";
 import { SessionsTab } from "@/components/sessions/sessions-tab";
 import { ReassignChild } from "@/components/admin/reassign-child";
+import { DeleteChildButton } from "@/components/children/delete-child-button";
 import { cn, formatDateUS, fullName, mandateLabel } from "@/lib/utils";
 
 export async function generateMetadata() {
@@ -91,8 +92,10 @@ async function DetailsTab({ childId, canEdit, isAdmin }: { childId: string; canE
     include: {
       goals: { orderBy: [{ active: "desc" }, { createdAt: "asc" }] },
       teacher: { select: { id: true, name: true } },
+      _count: { select: { sessions: true, documents: true } },
     },
   });
+  const signedCount = canEdit ? await db.session.count({ where: { childId: child.id, status: "SIGNED" } }) : 0;
   const teachers = isAdmin
     ? await db.user.findMany({ where: { status: "APPROVED" }, select: { id: true, name: true }, orderBy: { name: "asc" } })
     : [];
@@ -152,6 +155,32 @@ async function DetailsTab({ childId, canEdit, isAdmin }: { childId: string; canE
           />
         </CardContent>
       </Card>
+      {canEdit && (
+        <Card className="border-destructive/30">
+          <CardHeader>
+            <CardTitle>Delete child</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3 text-sm">
+            {signedCount > 0 && !isAdmin ? (
+              <p className="text-muted-foreground">
+                {fullName(child)} has signed notes, so only an admin can delete this child. You can archive them instead (Edit → Archive).
+              </p>
+            ) : (
+              <>
+                <p className="text-muted-foreground">Permanently deletes this child with all their session notes, goals and documents.</p>
+                <div>
+                  <DeleteChildButton
+                    childId={child.id}
+                    childName={fullName(child)}
+                    counts={{ sessions: child._count.sessions, signed: signedCount, documents: child._count.documents }}
+                    backHref={isAdmin ? "/admin/children" : "/children"}
+                  />
+                </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

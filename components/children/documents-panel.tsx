@@ -14,6 +14,7 @@ import { uploadToStorage, safeStorageName } from "@/lib/storage/client";
 import { STORAGE_MESSAGE, type StorageDriverName } from "@/lib/storage/types";
 import { Alert } from "@/components/ui/alert";
 import { formatBytes } from "@/lib/utils";
+import { EditDocumentButton } from "./edit-document-button";
 
 const MAX = 20 * 1024 * 1024;
 const ACCEPT =
@@ -158,6 +159,7 @@ export function DocumentsPanel({
                       <Download /> Download
                     </a>
                   </Button>
+                  {canEdit && <EditDocumentButton doc={d} categories={CATEGORY_LABELS} />}
                   {canEdit && (
                     <Button
                       size="sm"

@@ -12,6 +12,7 @@ import { EditHeaderDialog } from "@/components/sessions/edit-header-dialog";
 import { SessionWorkspace } from "@/components/sessions/session-workspace";
 import { Alert } from "@/components/ui/alert";
 import { SignedNoteCard } from "@/components/sessions/signed-note-card";
+import { DeleteSessionButton } from "@/components/sessions/delete-session-button";
 import { ShareNote } from "@/components/sessions/share-note";
 import { noteDownloadName } from "@/lib/pdf/note-file";
 import { shareLinkState } from "@/lib/share/links";
@@ -48,6 +49,11 @@ export default async function SessionPage({ params }: { params: Promise<{ sessio
           </span>
         }
         description={`${fullName(s.child)} · ${formatDateUS(s.sessionDate)}${s.version > 1 ? ` · Amendment v${s.version}` : ""}`}
+        actions={
+          (s.status === "DRAFT" && (s.teacherId === user.id || user.role === "ADMIN")) || (s.status === "SIGNED" && user.role === "ADMIN") ? (
+            <DeleteSessionButton sessionId={s.id} childId={s.childId} signed={s.status === "SIGNED"} />
+          ) : undefined
+        }
       />
       {!editable && s.status === "DRAFT" && (
         <Alert variant="info" className="mb-4">
@@ -125,7 +131,7 @@ export default async function SessionPage({ params }: { params: Promise<{ sessio
           initialNote={note}
           initialAiFilled={aiFilled}
           serverUpdatedAt={s.updatedAt.toISOString()}
-          header={{ startTime: s.startTime, endTime: s.endTime, mandateMinutes: s.child.mandateMinutes }}
+          header={{ startTime: s.startTime, endTime: s.endTime, mandateMinutes: s.child.mandateMinutes, childFirstName: s.child.firstName }}
           goals={s.child.goals.map((g) => ({ id: g.id, area: g.area, text: g.text }))}
           readOnly={!editable}
           signer={
