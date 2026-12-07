@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/layout/page-header";
 import { SessionStatusBadge } from "@/components/admin/status-badge";
 import { NewSessionDialog } from "./new-session-dialog";
 import { SessionQuickActions } from "./session-quick-actions";
+import { DeleteSessionButton } from "./delete-session-button";
 import { formatDateUS, formatTime12, fullName } from "@/lib/utils";
 
 export async function SessionsTab({ user, child }: { user: CurrentUser; child: Child }) {
@@ -55,6 +56,9 @@ export async function SessionsTab({ user, child }: { user: CurrentUser; child: C
                 </div>
               </Link>
               <SessionQuickActions session={{ id: s.id, status: s.status, hasPdf: !!s.pdfKey, superseded: !!s.supersededAt }} />
+              {(s.teacherId === user.id || user.role === "ADMIN") && (
+                <DeleteSessionButton sessionId={s.id} childId={child.id} signed={s.status === "SIGNED"} compact when={formatDateUS(s.sessionDate)} />
+              )}
               <Link href={`/sessions/${s.id}`} aria-label="Open session" className="text-muted-foreground">
                 <ChevronRight className="size-5" />
               </Link>

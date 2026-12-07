@@ -26,9 +26,8 @@ async function removeFiles(keys: (string | null | undefined)[]) {
 
 /**
  * Permanently deletes one session note.
- * - Drafts: their teacher or an admin.
- * - Signed notes: admins only, with the word DELETE typed to confirm (they're legal records;
- *   teachers correct them with an amendment instead).
+ * - Their teacher or an admin, drafts and signed notes alike.
+ * - Signed notes need the word DELETE typed to confirm (they're the billing/audit record).
  * - A note with a newer version (amendment) can't be deleted until that version is deleted.
  * Deleting an amendment that replaced a signed note makes that note current again.
  */
@@ -38,12 +37,10 @@ export async function deleteSessionAction(sessionId: string, confirm?: string): 
   if (!s) return { ok: false, error: "Session not found." };
   const isAdmin = user.role === "ADMIN";
 
-  if (s.status === "SIGNED") {
-    if (!isAdmin) return { ok: false, error: "Signed notes can only be deleted by an admin. To correct one, create an amendment." };
-    if (confirm?.trim() !== DELETE_WORD) return { ok: false, error: `Type ${DELETE_WORD} to confirm.` };
-  } else if (!isAdmin && s.teacherId !== user.id) {
-    return { ok: false, error: "Only the teacher who wrote this draft or an admin can delete it." };
+  if (!isAdmin && s.teacherId !== user.id) {
+    return { ok: false, error: "Only the teacher who wrote this note or an admin can delete it." };
   }
+  if (s.status === "SIGNED" && confirm?.trim() !== DELETE_WORD) return { ok: false, error: `Type ${DELETE_WORD} to confirm.` };
 
   const newer = await db.session.findFirst({ where: { supersedesId: s.id }, select: { version: true } });
   if (newer) return { ok: false, error: `Delete the newer version (v${newer.version}) of this note first.` };

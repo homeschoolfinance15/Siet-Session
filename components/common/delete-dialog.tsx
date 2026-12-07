@@ -20,6 +20,7 @@ export function DeleteDialog({
   onConfirm,
   size = "sm",
   variant = "outline",
+  iconOnly = false,
 }: {
   label: string;
   title: string;
@@ -30,6 +31,8 @@ export function DeleteDialog({
   onConfirm: (typed: string) => Promise<string | void>;
   size?: "sm" | "default";
   variant?: "outline" | "ghost" | "destructive";
+  /** Show just the trash icon (label becomes the accessible name). */
+  iconOnly?: boolean;
 }) {
   const [open, setOpen] = React.useState(false);
   const [typed, setTyped] = React.useState("");
@@ -49,12 +52,14 @@ export function DeleteDialog({
     <>
       <Button
         type="button"
-        size={size}
+        size={iconOnly ? "icon" : size}
         variant={variant}
+        aria-label={iconOnly ? label : undefined}
+        title={iconOnly ? label : undefined}
         className={variant === "destructive" ? undefined : "text-destructive hover:text-destructive"}
         onClick={() => setOpen(true)}
       >
-        <Trash2 /> {label}
+        <Trash2 /> {!iconOnly && label}
       </Button>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent>

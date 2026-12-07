@@ -34,7 +34,7 @@ shared. Admins approve teachers and oversee everything.
 | **AI fill** turns the description into the form. AI-filled fields stay highlighted until the teacher confirms or edits them, a checklist shows missing items, and teacher edits are never silently overwritten | Settings: Gemini API key (encrypted, only the last 4 characters shown), model picker, Test connection, organization name and address, audio retention |
 | The form can always be filled in by hand, with no AI needed | Audit log viewer |
 | **Session narrative** card (top of the session page): **Build narrative** writes it from the form's answers with fixed rules (no AI); the teacher edits and approves it. Stored with the session but separate from the note and PDF; edit, rebuild or delete any time | Add children for any teacher; edit details, goals and documents; delete children, drafts and signed notes (type `DELETE`) |
-| Delete own drafts; delete own children that have no signed notes (type the name); edit a document's label/category or delete it | |
+| Delete own sessions, drafts and signed notes (signed: type `DELETE`), from the session page or the trash icon in the child's Sessions list; delete own children that have no signed notes (type the name); edit a document's label/category or delete it | |
 | Review → sign by drawing, typing, or a saved signature → PDF that looks like the paper form | ZIP export of signed PDFs, with a CSV manifest |
 | Download, share the file through the phone's share sheet, or create a private link that expires and can be revoked | |
 | Amend a signed note: a new version that supersedes the original once it's signed | |
@@ -263,7 +263,7 @@ What's covered:
 
 The download name is `{LastName}_{FirstName}_SEIT_Note_{YYYY-MM-DD}_{HHmm}.pdf`, with `_v{n}` added for amendments.
 
-**Never deleted.** Children and drafts are archived, not deleted. Signed notes can't be deleted from the UI, and amendments keep the original, marked "Superseded".
+**Deleting.** A session can be deleted by its teacher or an admin; a signed note needs `DELETE` typed to confirm, and a note with a newer amendment can't be deleted until the amendment is. Every deletion is in the audit log. Amendments keep the original, marked "Superseded".
 
 **Audit log.** The log covers:
 - logins and failed logins

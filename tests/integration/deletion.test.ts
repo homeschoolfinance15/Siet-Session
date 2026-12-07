@@ -86,11 +86,17 @@ describe.skipIf(!hasDb)("deleting sessions, children and documents (integration)
     expect(await deleteSessionAction(s2.id)).toMatchObject({ ok: true });
   });
 
-  it("keeps signed notes from teachers; admins must type DELETE; files are removed", async () => {
+  it("lets the owner delete a signed note with DELETE typed, never another teacher; files are removed", async () => {
+    const own = await signed("14:00");
+    as("teacherB");
+    expect(await deleteSessionAction(own.id, "DELETE")).toMatchObject({ ok: false });
+    as("teacherA");
+    expect(await deleteSessionAction(own.id)).toMatchObject({ ok: false });
+    expect(await deleteSessionAction(own.id, "DELETE")).toMatchObject({ ok: true });
+    expect(await storage().head(own.pdfKey!)).toBeNull();
+
     const s = await signed("11:00");
     expect(await storage().head(s.pdfKey!)).not.toBeNull();
-    as("teacherA");
-    expect(await deleteSessionAction(s.id, "DELETE")).toMatchObject({ ok: false });
     as("admin");
     expect(await deleteSessionAction(s.id)).toMatchObject({ ok: false });
     expect(await deleteSessionAction(s.id, "delete please")).toMatchObject({ ok: false });

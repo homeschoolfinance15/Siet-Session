@@ -55,7 +55,7 @@ export default async function SessionPage({ params }: { params: Promise<{ sessio
         }
         description={`${fullName(s.child)} · ${formatDateUS(s.sessionDate)}${s.version > 1 ? ` · Amendment v${s.version}` : ""}`}
         actions={
-          (s.status === "DRAFT" && (s.teacherId === user.id || user.role === "ADMIN")) || (s.status === "SIGNED" && user.role === "ADMIN") ? (
+          s.teacherId === user.id || user.role === "ADMIN" ? (
             <DeleteSessionButton sessionId={s.id} childId={s.childId} signed={s.status === "SIGNED"} />
           ) : undefined
         }
