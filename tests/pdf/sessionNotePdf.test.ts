@@ -49,7 +49,7 @@ describe("session note PDF", () => {
       "CHILD'S OUTCOME",
       "PROGRESS TOWARD",
       "BEHAVIOR",
-      "COLLABORATION",
+      "COLLABORATION LOG",
       "CHILD'S PERFORMANCE / DATA",
       "PLAN FOR NEXT SESSION",
       "SEIT SIGNATURE",
@@ -95,6 +95,35 @@ describe("session note PDF", () => {
     // No narrative, no box.
     const plain = (await textLayer(await renderSessionNotePdf(samplePdfInput(sampleNote(), { signature })))).flat().join("\n");
     expect(plain).not.toContain("SESSION NARRATIVE");
+  });
+
+  it("prints one box per collaboration, with the provider type only for related services", async () => {
+    const n = sampleNote();
+    n.collaboration_log.push({
+      with: "related_provider",
+      provider_type: "physical_therapist",
+      goals: [
+        { child_goal_id: null, goal_text: "Will climb stairs." },
+        { child_goal_id: null, goal_text: "Will hop." },
+      ],
+      description: "Agreed on a warm-up.",
+    });
+    const all = (await textLayer(await renderSessionNotePdf(samplePdfInput(n, { signature })))).flat().join("\n");
+    expect(all).toContain("1 of 2");
+    expect(all).toContain("2 of 2");
+    expect(all.match(/Provider:/g)).toHaveLength(1);
+    expect(all).toContain("(1) Will climb stairs. (2) Will hop.");
+    expect(all).toContain("Agreed on a warm-up.");
+
+    n.collaboration_log = [{ ...n.collaboration_log[0]!, goals: Array.from({ length: 20 }, (_, i) => ({ child_goal_id: null, goal_text: `Goal${i} ${"word ".repeat(300)}` })) }];
+    const pages = await textLayer(await renderSessionNotePdf(samplePdfInput(n, { signature })));
+    const baselines = pages.flat().map((l) => Number(/^-?\d+,(-?\d+)/.exec(l)![1]));
+    expect(Math.max(...baselines)).toBeLessThan(792);
+    expect(pages.flat().join("\n")).toContain("Goal19");
+
+    n.collaboration_log = [];
+    const none = (await textLayer(await renderSessionNotePdf(samplePdfInput(n, { signature })))).flat().join("\n");
+    expect(none).toContain("No entries for this session.");
   });
 
   it("marks amendments", async () => {

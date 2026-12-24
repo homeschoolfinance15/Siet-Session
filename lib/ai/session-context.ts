@@ -34,8 +34,11 @@ export function buildParseContext(
 /** Goals the AI linked to the child's IEP goals get the original (unredacted) goal wording back. */
 export function restoreGoalTexts(note: SessionNote, goals: Pick<ChildGoal, "id" | "text">[]): SessionNote {
   const byId = new Map(goals.map((g) => [g.id, g.text]));
+  const restore = <G extends { child_goal_id: string | null; goal_text: string }>(g: G): G =>
+    g.child_goal_id && byId.has(g.child_goal_id) ? { ...g, goal_text: byId.get(g.child_goal_id)! } : g;
   return {
     ...note,
-    goals_addressed: note.goals_addressed.map((g) => (g.child_goal_id && byId.has(g.child_goal_id) ? { ...g, goal_text: byId.get(g.child_goal_id)! } : g)),
+    goals_addressed: note.goals_addressed.map(restore),
+    collaboration_log: note.collaboration_log.map((e) => ({ ...e, goals: e.goals.map(restore) })),
   };
 }

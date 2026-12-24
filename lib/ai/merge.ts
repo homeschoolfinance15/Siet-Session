@@ -9,7 +9,8 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * Merges a fresh AI result into the current draft.
  * - Empty fields and fields still marked as AI-filled are replaced.
  * - Teacher-owned values (filled and not AI-highlighted) are never overwritten silently:
- *   multi-selects get the new options added; anything else is returned as a conflict to ask about.
+ *   multi-selects get the new options added; anything else (including the collaboration log, whose
+ *   entries can't be matched up reliably) is returned as a conflict to ask about.
  */
 export function mergeAiResult(
   current: SessionNote,
@@ -38,7 +39,7 @@ export function mergeAiResult(
       ai.add(path);
     } else if (same(cur, inc)) {
       continue;
-    } else if (Array.isArray(cur) && Array.isArray(inc)) {
+    } else if (Array.isArray(cur) && Array.isArray(inc) && path !== "collaboration_log") {
       const union = [...cur, ...inc.filter((x) => !cur.includes(x))];
       if (union.length !== cur.length) {
         note = setIn(note, path, union);

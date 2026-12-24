@@ -68,6 +68,16 @@ test("teacher signs a note end to end; admin sees it", async ({ browser, page })
   await expect(page.getByText("Review the AI draft")).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: /Confirm all/ }).click();
 
+  // 4b. Log a collaboration: an unfinished entry blocks signing
+  await page.getByRole("button", { name: "Add collaboration" }).click();
+  await page.getByLabel("Who did you communicate with?").selectOption({ label: "Related services provider" });
+  await page.getByRole("button", { name: "Review & sign" }).click();
+  await expect(page.getByRole("button", { name: "Choose at least one goal you discussed" })).toBeVisible();
+  await page.getByLabel("Which related services provider?").selectOption({ label: "Speech therapist" });
+  await page.getByLabel(/Which goals did you discuss/).selectOption({ index: 1 });
+  await expect(page.getByRole("button", { name: /Remove goal: Will take turns/ })).toBeVisible();
+  await page.getByLabel("Short description of what you discussed").fill("Agreed to use the same turn-taking cue.");
+
   // 5. Review & sign
   await page.getByRole("button", { name: "Review & sign" }).click();
   const anyway = page.getByRole("button", { name: /Continue to sign anyway/ });
@@ -87,6 +97,8 @@ test("teacher signs a note end to end; admin sees it", async ({ browser, page })
   await dialog.getByRole("button", { name: /Sign & lock/ }).click();
   await expect(page.getByText("Signed note", { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole("textbox", { name: "Child's performance / data" })).toBeDisabled();
+  await expect(page.getByLabel("Which related services provider?")).toHaveValue("speech_therapist");
+  await expect(page.getByLabel("Which related services provider?")).toBeDisabled();
 
   // 6. Download the PDF
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Download" }).click()]);

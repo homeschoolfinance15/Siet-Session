@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Type, type Schema } from "@google/genai";
 import { sessionNoteResponseSchema } from "@/lib/ai/responseSchema";
 import { noteLeafPaths } from "@/lib/schema/paths";
-import { emptySessionNote, STRATEGIES, GOAL_AREAS } from "@/lib/schema/sessionNote";
+import { COLLAB_LOG_WITH, emptySessionNote, GOAL_AREAS, RELATED_PROVIDERS, STRATEGIES } from "@/lib/schema/sessionNote";
 
 function leafPaths(s: Schema, prefix = ""): string[] {
   if (s.type === Type.OBJECT && s.properties) {
@@ -20,9 +20,17 @@ describe("Gemini responseSchema", () => {
     const note = emptySessionNote();
     note.goals_addressed = [{ child_goal_id: null, goal_text: "", progress: null }];
     // noteLeafPaths lists UI fields; child_goal_id is a hidden link the AI also fills.
-    const zodLeaves = [...noteLeafPaths(note).filter((p) => !p.startsWith("ai_meta")), "goals_addressed.0.child_goal_id"];
-    const gemLeaves = leafPaths(schema).filter((p) => !p.startsWith("ai_meta"));
+    const zodLeaves = [...noteLeafPaths(note).filter((p) => !p.startsWith("ai_meta")), "goals_addressed.0.child_goal_id"].filter((p) => p !== "collaboration_log");
+    const gemLeaves = leafPaths(schema).filter((p) => !p.startsWith("ai_meta") && !p.startsWith("collaboration_log."));
     expect(gemLeaves.sort()).toEqual(zodLeaves.sort());
+  });
+
+  it("asks for the collaboration log and not for the section it replaced", () => {
+    const entry = find(schema, "collaboration_log").items!;
+    expect(entry.properties!.with!.enum).toEqual([...COLLAB_LOG_WITH]);
+    expect(entry.properties!.provider_type).toMatchObject({ enum: [...RELATED_PROVIDERS], nullable: true });
+    expect(entry.properties!.goals!.items!.required).toEqual(["child_goal_id", "goal_text"]);
+    expect(schema.properties!.collaboration).toBeUndefined();
   });
 
   it("carries the same enum options as the paper form", () => {

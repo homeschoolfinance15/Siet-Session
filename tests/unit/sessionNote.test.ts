@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coerceSessionNote, emptySessionNote, normalizeSessionNote, sessionNoteSchema } from "@/lib/schema/sessionNote";
+import { coerceSessionNote, emptySessionNote, normalizeSessionNote, sessionNoteSchema, upgradeDraftNote } from "@/lib/schema/sessionNote";
 import { sampleNote } from "@/lib/pdf/sample";
 
 describe("session note schema", () => {
@@ -38,5 +38,34 @@ describe("session note schema", () => {
     expect(out.make_up_session.missed_session_date).toBeNull();
     expect(out.make_up_session.reason).toBeNull();
     expect(out.strategies_used.other_text).toBeNull();
+  });
+});
+
+describe("notes written before the collaboration log", () => {
+  const old = (collaboration: object) => {
+    const note: Record<string, unknown> = { ...sampleNote(), collaboration };
+    delete note.collaboration_log;
+    return note;
+  };
+  const answered = { occurred: true, with: ["teacher", "parent"], topics: ["strategy"], details: "Shared the schedule." };
+
+  it("keeps a signed note's answers as they were", () => {
+    const stored = old(answered);
+    expect(coerceSessionNote(stored)).toEqual({ ...stored, collaboration_log: [] });
+  });
+
+  it("turns a draft's answers into log entries to complete", () => {
+    const n = upgradeDraftNote(coerceSessionNote(old(answered)));
+    expect(n.collaboration).toBeUndefined();
+    expect(n.collaboration_log.map((e) => e.with)).toEqual(["teacher", "parent"]);
+    expect(n.collaboration_log[0]!.description).toBe("Topic: strategy. Shared the schedule.");
+  });
+
+  it("starts an empty log when a draft had no collaboration", () => {
+    for (const occurred of [null, false]) {
+      const n = upgradeDraftNote(coerceSessionNote(old({ occurred, with: [], topics: [], details: null })));
+      expect(n.collaboration).toBeUndefined();
+      expect(n.collaboration_log).toEqual([]);
+    }
   });
 });

@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { requireApproved, type CurrentUser } from "@/lib/auth/dal";
 import { audit } from "@/lib/audit";
 import { findSessionForUser } from "@/lib/authz";
-import { coerceSessionNote } from "@/lib/schema/sessionNote";
+import { coerceSessionNote, upgradeDraftNote } from "@/lib/schema/sessionNote";
 import { generateNarrative, hasNarrativeContent } from "@/lib/narrative";
 import { durationMinutes } from "@/lib/utils";
 
@@ -29,7 +29,7 @@ export async function buildSessionNarrativeAction(sessionId: string): Promise<Re
   if (!e.s) return { ok: false, error: e.error ?? "Session not found." };
   const { s } = e;
   const child = await db.child.findUniqueOrThrow({ where: { id: s.childId }, select: { firstName: true } });
-  const note = coerceSessionNote(s.formData);
+  const note = upgradeDraftNote(coerceSessionNote(s.formData));
   const text = generateNarrative(note, { childName: child.firstName, minutes: durationMinutes(s.startTime, s.endTime) });
   return { ok: true, text, thin: !hasNarrativeContent(note) };
 }

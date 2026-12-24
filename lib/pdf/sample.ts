@@ -17,7 +17,14 @@ export function sampleNote(): SessionNote {
   n.child_outcome = { accuracy_percent: null, successes: 6, opportunities: 10 };
   n.child_response_engagement = { selected: ["engaged_with_support"], other_text: null };
   n.behavior = { selected: ["redirected_easily"], other_text: null, trigger: "Peer took the rolling pin", what_helped: "First-then card", length: "under_1_min", intensity: "low" };
-  n.collaboration = { occurred: true, with: ["teacher"], topics: ["strategy"], details: "Ms. Cohen – shared the carrier phrase \"I want ___\" to use at snack." };
+  n.collaboration_log = [
+    {
+      with: "teacher",
+      provider_type: null,
+      goals: [{ child_goal_id: null, goal_text: n.goals_addressed[0]!.goal_text }],
+      description: "Ms. Cohen – shared the carrier phrase \"I want ___\" to use at snack.",
+    },
+  ];
   n.child_performance_narrative =
     "SEIT modeled \"I want ___\" during play-doh and snack. With a verbal model the child said \"want blue\" and \"more cracker\" (6 of 10 opportunities). Without a model the child pointed or reached. When a peer took the rolling pin the child cried briefly; a first-then card helped and the child returned to play in under a minute.";
   n.plan_for_next_session = "Continue carrier phrase with fading verbal model; bring choice board for snack.";

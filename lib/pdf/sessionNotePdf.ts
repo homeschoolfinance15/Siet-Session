@@ -7,13 +7,13 @@ import {
   ACTIVITY_SETTINGS,
   BEHAVIORS,
   BEHAVIOR_LENGTHS,
-  COLLAB_TOPICS,
-  COLLAB_WITH,
+  COLLAB_LOG_WITH,
   ENGAGEMENT,
   GOAL_AREAS,
   INTENSITIES,
   PROGRESS,
   PROGRESS_AFTER_BREAK,
+  RELATED_PROVIDERS,
   STRATEGIES,
   SUPPORT_DEGREES,
   SUPPORT_TYPES,
@@ -22,13 +22,13 @@ import {
   ACTIVITY_LABELS,
   BEHAVIOR_LABELS,
   BEHAVIOR_LENGTH_LABELS,
-  COLLAB_TOPIC_LABELS,
-  COLLAB_WITH_LABELS,
+  COLLAB_LOG_WITH_LABELS,
   ENGAGEMENT_LABELS,
   GOAL_AREA_LABELS,
   INTENSITY_LABELS,
   PROGRESS_AFTER_BREAK_LABELS,
   PROGRESS_LABELS,
+  RELATED_PROVIDER_LABELS,
   SECTION_LABELS,
   STRATEGY_LABELS,
   SUPPORT_DEGREE_LABELS,
@@ -89,6 +89,7 @@ const FILL = rgb(0.05, 0.12, 0.35); // filled-in values: dark blue "pen"
 
 const SZ = 8.4; // body text
 const LINE = 12.8; // section line pitch
+const MAX_SECTION_LINES = 50; // what fits on a continuation page
 const CHECK_ON = "☒"; // ☒
 const CHECK_OFF = "☐"; // ☐
 
@@ -314,6 +315,36 @@ function rows<T extends string>(opts: readonly T[], labels: Record<T, string>, s
 
 type Section = { title: string[]; caption?: string; tokens: Token[]; minLines: number };
 
+/** One box per log entry, so an entry never gets mixed up with the next one. */
+function collaborationSections(n: SessionNote): Section[] {
+  const caption = SECTION_LABELS.collaboration_log.caption;
+  if (!n.collaboration_log.length) {
+    return [{ title: ["COLLABORATION LOG"], caption, minLines: 1, tokens: [{ k: "text", s: "No entries for this session." }] }];
+  }
+  return n.collaboration_log.map((e, i, all) => ({
+    title: ["COLLABORATION LOG", ...(all.length > 1 ? [`${i + 1} of ${all.length}`] : [])],
+    caption,
+    minLines: 3,
+    tokens: [
+      { k: "text", s: "With:" },
+      ...checks(COLLAB_LOG_WITH, COLLAB_LOG_WITH_LABELS, e.with ? [e.with] : []),
+      { k: "br" },
+      ...(e.with === "related_provider"
+        ? ([
+            { k: "text", s: "Provider:" },
+            ...checks(RELATED_PROVIDERS, RELATED_PROVIDER_LABELS, e.provider_type ? [e.provider_type] : []),
+            { k: "br" },
+          ] satisfies Token[])
+        : []),
+      { k: "text", s: e.goals.length > 1 ? "Goals discussed:" : "Goal discussed:" },
+      { k: "fill", s: e.goals.map((g, j) => (e.goals.length > 1 ? `(${j + 1}) ${g.goal_text.trim()}` : g.goal_text.trim())).join("  ") || null, min: 330 },
+      { k: "br" },
+      { k: "text", s: "What was discussed:" },
+      { k: "fill", s: e.description, min: 320 },
+    ],
+  }));
+}
+
 function buildSections(n: SessionNote): Section[] {
   const other = (label: string, on: boolean, text: string | null): Token[] => [
     { k: "check", on, label },
@@ -435,22 +466,7 @@ function buildSections(n: SessionNote): Section[] {
         ...checks(INTENSITIES, INTENSITY_LABELS, n.behavior.intensity ? [n.behavior.intensity] : []),
       ],
     },
-    {
-      title: ["COLLABORATION"],
-      caption: SECTION_LABELS.collaboration.caption,
-      minLines: 2,
-      tokens: [
-        { k: "check", on: n.collaboration.occurred === true, label: "Yes" },
-        { k: "check", on: n.collaboration.occurred === false, label: "No" },
-        { k: "text", s: "With:" },
-        ...checks(COLLAB_WITH, COLLAB_WITH_LABELS, n.collaboration.with),
-        { k: "text", s: "  Topic:" },
-        ...checks(COLLAB_TOPICS, COLLAB_TOPIC_LABELS, n.collaboration.topics),
-        { k: "br" },
-        { k: "text", s: "Name / what was shared:" },
-        { k: "fill", s: n.collaboration.details, min: 310 },
-      ],
-    },
+    ...collaborationSections(n),
   ];
 }
 
@@ -611,7 +627,13 @@ export async function renderSessionNotePdf(input: NotePdfInput): Promise<Uint8Ar
   const sections = buildSections(note);
   const drawSection = (s: Section) => {
     const lay = layoutTokens(f, s.tokens, CX, CR);
-    const lines = Math.max(s.minLines, lay.lines);
+    // A section longer than a page (many long goals in a collaboration) is split over several boxes.
+    for (let from = 0; from < lay.lines; from += MAX_SECTION_LINES) {
+      const placed = lay.placed.filter((p) => p.line >= from && p.line < from + MAX_SECTION_LINES).map((p) => ({ ...p, line: p.line - from }));
+      drawSectionBox(s, placed, Math.max(s.minLines, Math.min(lay.lines - from, MAX_SECTION_LINES)));
+    }
+  };
+  const drawSectionBox = (s: Section, placed: Placed[], lines: number) => {
     const h = 13.9 + (lines - 1) * LINE;
     if (top + h > BOTTOM_LIMIT) {
       c = continuationPage();
@@ -628,7 +650,7 @@ export async function renderSessionNotePdf(input: NotePdfInput): Promise<Uint8Ar
       lb += 9.2;
     }
     if (s.caption) c.text(s.caption, 26.5, lb - 1.6, f.ital, 5.6, GREY);
-    for (const p of lay.placed) p.draw(c, top + 9.3 + p.line * LINE);
+    for (const p of placed) p.draw(c, top + 9.3 + p.line * LINE);
     top += h;
   };
 

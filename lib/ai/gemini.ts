@@ -134,6 +134,12 @@ export function postProcessAiNote(note: SessionNote, goalIds: string[]): { note:
     .map((g) => ({ ...g, child_goal_id: g.child_goal_id && goalIds.includes(g.child_goal_id) ? g.child_goal_id : null }))
     .slice(0, 3);
   if (n.goals_addressed.length === 0) n.goals_addressed = [{ child_goal_id: null, goal_text: "", progress: null }];
+  const addressed = new Set(n.goals_addressed.map((g) => g.goal_text.trim()).filter(Boolean));
+  for (const e of n.collaboration_log) {
+    e.goals = e.goals
+      .map((g) => ({ ...g, child_goal_id: g.child_goal_id && goalIds.includes(g.child_goal_id) ? g.child_goal_id : null }))
+      .filter((g) => g.child_goal_id || addressed.has(g.goal_text.trim()));
+  }
   const aiFilled = noteLeafPaths(n).filter((p) => isFilled(getIn(n, p)));
   return { note: n, aiFilled };
 }

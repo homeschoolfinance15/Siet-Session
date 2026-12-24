@@ -37,7 +37,11 @@ describe("generateNarrative", () => {
     note.child_outcome = { accuracy_percent: null, successes: 4, opportunities: 5 };
     note.child_response_engagement.selected = ["engaged_with_support"];
     note.behavior = { selected: ["refusal"], other_text: null, trigger: "a transition", what_helped: "a first-then board", length: "1_to_5_min", intensity: "low" };
-    note.collaboration = { occurred: true, with: ["teacher"], topics: ["strategy"], details: "Shared the visual schedule." };
+    const goal = { child_goal_id: null, goal_text: "Will request items with 2-word phrases." };
+    note.collaboration_log = [
+      { with: "teacher", provider_type: null, goals: [goal], description: "Shared the visual schedule." },
+      { with: "related_provider", provider_type: "speech_therapist", goals: [goal, { child_goal_id: null, goal_text: "Will take turns." }], description: "agreed on cues" },
+    ];
     const t = generateNarrative(note, { childName: "Ari", minutes: 30 });
     expect(t).toContain("Ari received a direct SEIT session in a group of 3 children.");
     expect(t).toContain("This was a make-up session for the session missed on 11/02/2026 due to student absence.");
@@ -50,7 +54,8 @@ describe("generateNarrative", () => {
     expect(t).toContain("During the session, Ari was engaged with support.");
     expect(t).toContain("Ari displayed refusal, triggered by a transition (lasting 1 to 5 min, low intensity).");
     expect(t).toContain("What helped: a first-then board.");
-    expect(t).toContain("The SEIT collaborated with the classroom teacher regarding strategy. Shared the visual schedule.");
+    expect(t).toContain('The SEIT collaborated with the classroom teacher regarding the goal "Will request items with 2-word phrases". Shared the visual schedule.');
+    expect(t).toContain('The SEIT collaborated with the speech therapist regarding the goals "Will request items with 2-word phrases" and "Will take turns". Agreed on cues.');
   });
 
   it("falls back to 'the child' and reports when the form is empty", () => {

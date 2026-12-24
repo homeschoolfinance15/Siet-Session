@@ -106,6 +106,12 @@ export const BEHAVIORS = [
 
 export const BEHAVIOR_LENGTHS = ["under_1_min", "1_to_5_min", "5_to_10_min", "10_plus_min"] as const;
 export const INTENSITIES = ["low", "medium", "high"] as const;
+
+export const COLLAB_LOG_WITH = ["parent", "teacher", "school_personnel", "related_provider"] as const;
+export const RELATED_PROVIDERS = ["occupational_therapist", "speech_therapist", "social_worker", "physical_therapist"] as const;
+export const COLLAB_LOG_MAX = 10;
+
+// Options of the collaboration section that the log replaced. Only notes signed before the log use them.
 export const COLLAB_WITH = ["teacher", "related_provider", "parent"] as const;
 export const COLLAB_TOPICS = ["strategy", "progress", "schedule", "concern"] as const;
 
@@ -117,6 +123,20 @@ export const goalAddressedSchema = z.object({
   child_goal_id: z.string().nullable(),
   goal_text: text(2000),
   progress: z.enum(PROGRESS).nullable(),
+});
+
+export const collabGoalSchema = z.object({
+  child_goal_id: z.string().nullable(),
+  /** Copied when the goal is chosen, so later changes to the child's goals don't alter the note. */
+  goal_text: text(2000),
+});
+
+export const collabEntrySchema = z.object({
+  with: z.enum(COLLAB_LOG_WITH).nullable(),
+  /** Only when `with` is "related_provider". */
+  provider_type: z.enum(RELATED_PROVIDERS).nullable(),
+  goals: z.array(collabGoalSchema).max(20),
+  description: nullableText(2000),
 });
 
 export const sessionNoteSchema = z.object({
@@ -183,12 +203,18 @@ export const sessionNoteSchema = z.object({
     intensity: z.enum(INTENSITIES).nullable(),
   }),
 
-  collaboration: z.object({
-    occurred: z.boolean().nullable(),
-    with: z.array(z.enum(COLLAB_WITH)),
-    topics: z.array(z.enum(COLLAB_TOPICS)),
-    details: nullableText(2000),
-  }),
+  /** One entry per conversation; empty when there was none. Defaulted because older notes don't have it. */
+  collaboration_log: z.array(collabEntrySchema).max(COLLAB_LOG_MAX).default([]),
+
+  /** Superseded by `collaboration_log`. Kept so notes signed before the log still show what was signed. */
+  collaboration: z
+    .object({
+      occurred: z.boolean().nullable(),
+      with: z.array(z.enum(COLLAB_WITH)),
+      topics: z.array(z.enum(COLLAB_TOPICS)),
+      details: nullableText(2000),
+    })
+    .optional(),
 
   child_performance_narrative: nullableText(8000),
   plan_for_next_session: nullableText(4000),
@@ -201,6 +227,12 @@ export const sessionNoteSchema = z.object({
 
 export type SessionNote = z.infer<typeof sessionNoteSchema>;
 export type GoalAddressed = z.infer<typeof goalAddressedSchema>;
+export type CollabGoal = z.infer<typeof collabGoalSchema>;
+export type CollabEntry = z.infer<typeof collabEntrySchema>;
+
+export function emptyCollabEntry(): CollabEntry {
+  return { with: null, provider_type: null, goals: [], description: null };
+}
 
 export function emptySessionNote(): SessionNote {
   return {
@@ -224,7 +256,7 @@ export function emptySessionNote(): SessionNote {
       length: null,
       intensity: null,
     },
-    collaboration: { occurred: null, with: [], topics: [], details: null },
+    collaboration_log: [],
     child_performance_narrative: null,
     plan_for_next_session: null,
     ai_meta: { missing_fields: [], notes_for_reviewer: [] },
@@ -265,10 +297,25 @@ export function normalizeSessionNote(n: SessionNote): SessionNote {
   if (!note.strategies_used.selected.includes("other")) note.strategies_used.other_text = null;
   if (!note.child_response_engagement.selected.includes("other")) note.child_response_engagement.other_text = null;
   if (!note.behavior.selected.includes("other")) note.behavior.other_text = null;
-  if (note.collaboration.occurred !== true) {
-    note.collaboration.with = [];
-    note.collaboration.topics = [];
-    if (note.collaboration.occurred === false) note.collaboration.details = null;
-  }
+  for (const e of note.collaboration_log) if (e.with !== "related_provider") e.provider_type = null;
+  return note;
+}
+
+/**
+ * Moves a draft written before the collaboration log onto the log: what the teacher had entered in
+ * the old collaboration section becomes log entries for her to complete. Never use it on a signed note.
+ */
+export function upgradeDraftNote(n: SessionNote): SessionNote {
+  const { collaboration: old, ...note } = structuredClone(n);
+  if (!old) return n;
+  const isOldPath = (p: string) => p === "collaboration" || p.startsWith("collaboration.");
+  note.ai_meta.missing_fields = note.ai_meta.missing_fields.filter((p) => !isOldPath(p));
+  const details = old.details?.trim() ?? "";
+  const answered = old.with.length > 0 || old.topics.length > 0 || details !== "" || old.occurred === true;
+  if (old.occurred === false || !answered || note.collaboration_log.length) return note;
+  const topics = old.topics.length ? `Topic: ${old.topics.join(", ")}.` : "";
+  const description = [topics, details].filter(Boolean).join(" ").slice(0, 2000) || null;
+  const people = old.with.length ? old.with : [null];
+  note.collaboration_log = people.map((w) => ({ ...emptyCollabEntry(), with: w, description }));
   return note;
 }

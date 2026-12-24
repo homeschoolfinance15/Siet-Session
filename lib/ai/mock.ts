@@ -52,9 +52,8 @@ export function mockParse(ctx: ParseContext, description: string): SessionNote {
   if (has(t, "no behavior", "no concerns")) n.behavior.selected.push("no_concerns");
   else missing.push("behavior.selected");
   if (has(t, "told her teacher", "spoke with", "talked to")) {
-    n.collaboration.occurred = true;
-    n.collaboration.with = ["teacher"];
-  } else missing.push("collaboration.occurred");
+    n.collaboration_log = [{ with: "teacher", provider_type: null, goals: [], description: null }];
+  }
 
   const sentences = description.replace(/\b(um+|uh+|so yeah)\b,?\s*/gi, "").trim();
   const planIdx = sentences.toLowerCase().indexOf("next time");
