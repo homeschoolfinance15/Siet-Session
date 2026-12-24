@@ -72,6 +72,7 @@ export function SessionEditor({
   goals,
   readOnly = false,
   topSlot,
+  bottomSlot,
   onSignRequest,
 }: {
   sessionId: string;
@@ -83,6 +84,8 @@ export function SessionEditor({
   readOnly?: boolean;
   /** Rendered above the form (e.g. AI describe panel). Receives the editor API. */
   topSlot?: (api: EditorApi) => React.ReactNode;
+  /** Rendered after the last form section, above the sign bar (e.g. the session narrative). */
+  bottomSlot?: React.ReactNode;
   /** Called when the note passed validation and the teacher confirmed warnings. */
   onSignRequest?: (api: EditorApi) => void;
 }) {
@@ -693,6 +696,8 @@ export function SessionEditor({
           </FieldShell>
         </FormSection>
       )}
+
+      {bottomSlot}
 
       {/* ----- Sticky action bar ----- */}
       {!readOnly && (
