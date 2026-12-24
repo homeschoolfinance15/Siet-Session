@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { GOAL_AREAS } from "@/lib/schema/sessionNote";
+import { todayISO } from "@/lib/utils";
 
 const optionalInt = (min: number, max: number, msg: string) =>
   z
@@ -45,6 +46,17 @@ export const childSchema = z.object({
   // No indirect time means no indirect mandate, whatever is left in the minutes box.
   .transform((d) => (d.indirectFrequency ? d : { ...d, indirectMinutes: null }));
 export type ChildInput = z.infer<typeof childSchema>;
+
+export const firstAttendSchema = z.object({
+  firstSessionDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter the date of the first session")
+    .refine((s) => {
+      const d = new Date(`${s}T00:00:00Z`);
+      return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s && d.getUTCFullYear() >= 2000;
+    }, "Enter a valid date")
+    .refine((s) => s <= todayISO(), "The first session date can't be in the future"),
+});
 
 export const goalSchema = z.object({
   area: z.enum(GOAL_AREAS, { message: "Choose a goal area" }),

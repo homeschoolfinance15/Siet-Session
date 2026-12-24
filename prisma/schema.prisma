@@ -78,6 +78,7 @@ model User {
   documents        ChildDocument[]
   shareLinks       ShareLink[]
   auditLogs        AuditLog[]
+  firstAttendForms FirstAttendForm[]
 
   @@index([status])
   @@index([role])
@@ -144,10 +145,23 @@ model Child {
   goals     ChildGoal[]
   documents ChildDocument[]
   sessions  Session[]
+  firstAttendForm FirstAttendForm?
 
   @@index([teacherId])
   @@index([nycId])
   @@index([lastName, firstName])
+}
+
+/// First attend form: the date of the first session with the child. One per child.
+/// Until it is submitted, no session notes can be started (lib/first-attend.ts).
+model FirstAttendForm {
+  childId          String   @id
+  child            Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+  firstSessionDate DateTime @db.Date
+  submittedById    String?
+  submittedBy      User?    @relation(fields: [submittedById], references: [id], onDelete: SetNull)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 }
 
 model ChildGoal {
