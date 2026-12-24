@@ -25,6 +25,8 @@ export const AUDIT_ACTIONS = [
   "child.unarchive",
   "child.reassign",
   "child.delete",
+  "child.first_attend_submit",
+  "child.first_attend_update",
   "goal.create",
   "goal.update",
   "document.upload",

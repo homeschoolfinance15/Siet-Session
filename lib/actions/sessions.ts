@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { requireApproved } from "@/lib/auth/dal";
 import { audit } from "@/lib/audit";
 import { canEditSession, findChildForUser, findSessionForUser } from "@/lib/authz";
+import { needsFirstAttendForm } from "@/lib/first-attend";
 import { emptySessionNote } from "@/lib/schema/sessionNote";
 import { sessionHeaderSchema } from "@/lib/validation/session";
 import { formToObject, type FormState } from "@/lib/validation/auth";
@@ -17,6 +18,9 @@ export async function createSessionAction(childId: string, _prev: FormState, fd:
   const child = await findChildForUser(user, childId);
   if (!child || child.teacherId !== user.id) return { error: "Only the child's teacher can log sessions." };
   if (child.archivedAt) return { error: "This child is archived. Restore them first." };
+  if (await needsFirstAttendForm(child.id)) {
+    return { error: "Submit the first attend form for this child before starting session notes." };
+  }
   const values = formToObject(fd, ["sessionDate", "startTime", "endTime", "site"]);
   const parsed = sessionHeaderSchema.safeParse(values);
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
