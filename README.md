@@ -39,6 +39,7 @@ shared. Admins approve teachers and oversee everything.
 | Review → sign by drawing, typing, or a saved signature → PDF that looks like the paper form | ZIP export of signed PDFs, with a CSV manifest (includes each session's direct/indirect type and hours, for billing) |
 | Download, share the file through the phone's share sheet, or create a private link that expires and can be revoked | |
 | Amend a signed note: a new version that supersedes the original once it's signed | |
+| **Invoice (SEIT Service Form)** on the child's Sessions tab: choose a month or a week and print the DOE form filled in from the signed sessions, ten per form, with signature lines left blank to sign by hand | The same for any child, with separate forms per teacher |
 
 ---
 
@@ -266,6 +267,8 @@ The download name is `{LastName}_{FirstName}_SEIT_Note_{YYYY-MM-DD}_{HHmm}.pdf`,
 
 **Deleting.** A session can be deleted by its teacher or an admin; a signed note needs `DELETE` typed to confirm, and a note with a newer amendment can't be deleted until the amendment is. Every deletion is in the audit log. Amendments keep the original, marked "Superseded".
 
+**SEIT Service Form.** Built on request from current signed notes (drafts and superseded versions are left out) and not stored. The provider name and preschool code printed on it are in `lib/service-form.ts`. The IEP's group size and language aren't stored in the app, so those header lines are left blank.
+
 **Audit log.** The log covers:
 - logins and failed logins
 - signups and approvals
@@ -273,6 +276,7 @@ The download name is `{LastName}_{FirstName}_SEIT_Note_{YYYY-MM-DD}_{HHmm}.pdf`,
 - children, goals and documents (including views and downloads)
 - session creation, AI parsing and transcription, signing, amendments, PDF views and downloads
 - share link creation, revocation and access
+- service forms opened for printing
 - settings changes
 - exports
 - cron runs

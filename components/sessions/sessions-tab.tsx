@@ -9,6 +9,8 @@ import { SessionStatusBadge } from "@/components/admin/status-badge";
 import { NewSessionDialog } from "./new-session-dialog";
 import { SessionQuickActions } from "./session-quick-actions";
 import { DeleteSessionButton } from "./delete-session-button";
+import { ServiceFormCard } from "./service-form-card";
+import { servicePeriodOptions } from "@/lib/service-form";
 import { formatDateUS, formatTime12, fullName } from "@/lib/utils";
 
 export async function SessionsTab({ user, child }: { user: CurrentUser; child: Child }) {
@@ -35,6 +37,7 @@ export async function SessionsTab({ user, child }: { user: CurrentUser; child: C
           <NewSessionDialog childId={child.id} childName={fullName(child)} defaultSite={child.site ?? ""} mandateMinutes={child.mandateMinutes} />
         </div>
       )}
+      <ServiceFormCard childId={child.id} options={servicePeriodOptions(sessions)} />
       {sessions.length === 0 ? (
         <EmptyState icon={<CalendarDays className="size-6" />} title="No sessions yet">
           {canCreate ? "Tap “New session” after you see the child." : null}
