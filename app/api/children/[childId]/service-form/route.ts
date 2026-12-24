@@ -50,7 +50,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ childId: string
       });
     }
 
-    const pdf = await renderServiceFormPdf({ child, period, providers: [...byTeacher.values()] });
+    const settings = await db.appSettings.findUnique({ where: { id: "singleton" }, select: { orgName: true } });
+    const pdf = await renderServiceFormPdf({ orgName: settings?.orgName || "Almond Tree NY Inc.", child, period, providers: [...byTeacher.values()] });
     await audit({
       actorId: user.id,
       action: "child.service_form",

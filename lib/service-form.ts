@@ -1,10 +1,7 @@
 import { formatDateUS, fromISODate, toISODate } from "@/lib/utils";
 
-/**
- * The agency the DOE SEIT Service Form is filed under, as printed on the client's form.
- * Change it here if the form should name a different provider.
- */
-export const SERVICE_FORM_PROVIDER = { name: "Nata’s Kids, Inc.", preschoolCode: "C- 476" };
+/** Almond Tree's NYC Preschool Code, printed on the DOE SEIT Service Form. While null, a blank line is printed to fill in by hand. */
+export const NYC_PRESCHOOL_CODE: string | null = null;
 
 /** A printable stretch of sessions: a month ("2026-12") or a Monday–Sunday week (its Monday, "2026-12-21"). */
 export type ServicePeriod = { kind: "month" | "week"; value: string; from: string; to: string; label: string };

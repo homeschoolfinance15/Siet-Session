@@ -25,6 +25,7 @@ const session = (day: number, over: Partial<ServiceFormSession> = {}): ServiceFo
 });
 
 const input = (providers: ServiceFormInput["providers"]): ServiceFormInput => ({
+  orgName: "Almond Tree NY Inc.",
   child: { firstName: "Sample", lastName: "Child", nycId: "123456789", site: "Little Stars Preschool", mandateFrequency: 7.5, mandateMinutes: 60, indirectFrequency: null, indirectMinutes: null },
   period: parseServicePeriod("2026-12")!,
   providers,
@@ -36,7 +37,7 @@ describe("SEIT Service Form PDF", () => {
       await renderServiceFormPdf(input([{ name: "Test Teacher", sessions: [session(1), session(2, { type: "indirect", groupSize: "3", missedDate: "2026-11-24" })] }])),
     );
     expect(rest).toHaveLength(0);
-    for (const t of ["Sample Child", "123456789", "7.5 x / week", "60 min", "Nata’s Kids, Inc.", "C- 476", "Month: December 2026", "12/01/2026", "9:00 AM", "10:00 AM", "11/24/2026", "Indirect", "Total Sessions:"]) {
+    for (const t of ["Sample Child", "123456789", "7.5 x / week", "60 min", "Almond Tree NY Inc.", "NYC Preschool Code:", "Month: December 2026", "12/01/2026", "9:00 AM", "10:00 AM", "11/24/2026", "Indirect", "Total Sessions:"]) {
       expect(p).toContain(t);
     }
     expect(p!.match(/Little Stars Preschool/g)).toHaveLength(3); // header + two sessions, not the director's block

@@ -1,7 +1,7 @@
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont } from "pdf-lib";
 import { fitText, loadAssets } from "@/lib/pdf/sessionNotePdf";
-import { SERVICE_FORM_PROVIDER, type ServicePeriod } from "@/lib/service-form";
+import { NYC_PRESCHOOL_CODE, type ServicePeriod } from "@/lib/service-form";
 import { formatDateUS, formatTime12, type Mandate } from "@/lib/utils";
 
 /**
@@ -25,11 +25,13 @@ export type ServiceFormSession = {
 };
 
 export type ServiceFormInput = {
+  /** The 4410 SEIT provider agency (the organization name in Settings). */
+  orgName: string;
   child: { firstName: string; lastName: string; nycId: string; site: string | null } & Mandate;
   period: ServicePeriod;
   /** One set of forms per teacher, because each certifies only their own sessions. */
   providers: { name: string; sessions: ServiceFormSession[] }[];
-  provider?: { name: string; preschoolCode: string };
+  preschoolCode?: string | null;
 };
 
 const PAGE_W = 792;
@@ -56,7 +58,7 @@ export async function renderServiceFormPdf(input: ServiceFormInput): Promise<Uin
   const bold = await doc.embedFont(assets.bold!, { subset: true });
   const ital = await doc.embedFont(assets.ital!, { subset: true });
   const { child, period } = input;
-  const agency = input.provider ?? SERVICE_FORM_PROVIDER;
+  const preschoolCode = input.preschoolCode ?? NYC_PRESCHOOL_CODE;
   const childName = `${child.firstName} ${child.lastName}`;
   doc.setTitle(`SEIT Service Form – ${childName} – ${period.label}`);
   doc.setCreator("Almond Tree SEIT Notes");
@@ -90,8 +92,9 @@ export async function renderServiceFormPdf(input: ServiceFormInput): Promise<Uin
     field("Student Name:", 36, 99.5, 288, 41.5, childName);
     field("NYC ID#:", 290.3, 327.8, 468, 41.5, child.nycId);
     field("Provider Name:", 36, 101.9, 288, 53.6, seitName);
-    text(`4410 SEIT Provider:  ${agency.name}`, 290.3, 53.6);
-    text(`NYC Preschool Code:  ${agency.preschoolCode}`, 480, 53.6);
+    const agency = fitText(reg, `4410 SEIT Provider:  ${input.orgName}`, SZ, 205);
+    text(agency.text, 290.3, 53.6, agency.size);
+    field("NYC Preschool Code:", 500, 583, 720, 53.6, preschoolCode);
     field("Frequency:", 36, 83.5, 144, 65.9, both(child.mandateFrequency, child.indirectFrequency, " x / week"));
     field("Duration:", 146.3, 187.1, 252, 65.9, both(child.mandateMinutes, child.indirectMinutes, " min"));
     field("Group Size:", 254.3, 302.9, 360, 65.9, null); // the app doesn't store the IEP's group size

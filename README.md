@@ -267,7 +267,7 @@ The download name is `{LastName}_{FirstName}_SEIT_Note_{YYYY-MM-DD}_{HHmm}.pdf`,
 
 **Deleting.** A session can be deleted by its teacher or an admin; a signed note needs `DELETE` typed to confirm, and a note with a newer amendment can't be deleted until the amendment is. Every deletion is in the audit log. Amendments keep the original, marked "Superseded".
 
-**SEIT Service Form.** Built on request from current signed notes (drafts and superseded versions are left out) and not stored. The provider name and preschool code printed on it are in `lib/service-form.ts`. The IEP's group size and language aren't stored in the app, so those header lines are left blank.
+**SEIT Service Form.** Built on request from current signed notes (drafts and superseded versions are left out) and not stored. The provider printed on it is the organization name in Settings; the NYC Preschool Code is a constant in `lib/service-form.ts` and prints as a blank line until it is set. The IEP's group size and language aren't stored in the app, so those header lines are left blank.
 
 **Audit log.** The log covers:
 - logins and failed logins
