@@ -20,6 +20,7 @@ describe.skipIf(!hasDb)("authorization (integration)", async () => {
   const pdfRoute = await import("@/app/api/sessions/[sessionId]/pdf/route");
   const draftRoute = await import("@/app/api/sessions/[sessionId]/draft/route");
   const docRoute = await import("@/app/api/files/documents/[documentId]/route");
+  const serviceFormRoute = await import("@/app/api/children/[childId]/service-form/route");
   const exportRoute = await import("@/app/api/admin/export/route");
   const { signSessionAction, createAmendmentAction } = await import("@/lib/actions/signing");
   const { createShareLinkAction, revokeShareLinkAction } = await import("@/lib/actions/share");
@@ -148,6 +149,28 @@ describe.skipIf(!hasDb)("authorization (integration)", async () => {
     expect((await pdfRoute.GET(req("/x"), params({ sessionId: ids.draft }))).status).toBe(200);
     as("teacherB");
     expect((await pdfRoute.GET(req("/x"), params({ sessionId: ids.draft }))).status).toBe(404);
+  });
+
+  it("prints the service form from signed sessions only, for the child's teacher or an admin", async () => {
+    const get = (period: string) => serviceFormRoute.GET(req(`/x?period=${period}`), params({ childId: ids.child }));
+    as(null);
+    expect((await get("2026-11")).status).toBe(401);
+    as("teacherB");
+    expect((await get("2026-11")).status).toBe(404);
+    for (const who of ["teacherA", "admin"] as const) {
+      as(who);
+      const r = await get("2026-11");
+      expect(r.status).toBe(200);
+      expect(r.headers.get("content-disposition")).toContain("SEIT_Service_Form_2026-11.pdf");
+      expect((await get("2026-11-02")).status).toBe(200);
+      expect((await get("nope")).status).toBe(400);
+    }
+    // A draft on its own is not enough.
+    const draft = await db.session.create({
+      data: { childId: ids.child, teacherId: ids.teacherA, sessionDate: new Date("2026-10-05T00:00:00Z"), startTime: "09:00", endTime: "10:00", formData: sampleNote(), aiFilledFields: [] },
+    });
+    expect((await get("2026-10")).status).toBe(404);
+    await db.session.delete({ where: { id: draft.id } });
   });
 
   it("keeps share links and amendments to the owner (or admin)", async () => {

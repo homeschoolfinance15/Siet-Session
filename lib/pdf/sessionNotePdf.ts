@@ -96,7 +96,7 @@ const CHECK_OFF = "☐"; // ☐
 type Fonts = { reg: PDFFont; bold: PDFFont; ital: PDFFont; sym: PDFFont };
 
 let fontBytes: Promise<Record<string, Buffer>> | null = null;
-function loadAssets() {
+export function loadAssets() {
   if (!fontBytes) {
     const dir = path.join(process.cwd(), "assets");
     fontBytes = Promise.all([
@@ -146,7 +146,7 @@ class Canvas {
 const w = (font: PDFFont, s: string, size: number) => font.widthOfTextAtSize(s, size);
 
 /** Fit text into width by shrinking font size, then ellipsizing. */
-function fitText(font: PDFFont, s: string, size: number, maxW: number, minSize = 6): { text: string; size: number } {
+export function fitText(font: PDFFont, s: string, size: number, maxW: number, minSize = 6): { text: string; size: number } {
   let sz = size;
   while (sz > minSize && w(font, s, sz) > maxW) sz -= 0.25;
   if (w(font, s, sz) <= maxW) return { text: s, size: sz };

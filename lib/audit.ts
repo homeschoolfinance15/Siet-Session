@@ -46,6 +46,7 @@ export const AUDIT_ACTIONS = [
   "session.amend",
   "session.download",
   "session.view_pdf",
+  "child.service_form",
   "share.create",
   "share.revoke",
   "share.access",
