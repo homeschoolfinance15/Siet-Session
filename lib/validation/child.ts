@@ -51,4 +51,4 @@ export const goalSchema = z.object({
   text: z.string().trim().min(3, "Enter the goal / objective").max(2000),
 });
 
-export const documentCategorySchema = z.enum(["IEP", "MANDATE", "EVALUATION", "OTHER"]);
+export const documentCategorySchema = z.enum(["IEP", "MANDATE", "EVALUATION", "PULL_OUT_CONSENT", "OTHER"]);

@@ -20,6 +20,7 @@ export interface StorageDriver {
 /** Shared pathname conventions (also used for authorization of client uploads). */
 export const storagePaths = {
   documentPrefix: (childId: string) => `children/${childId}/documents/`,
+  responsibilityFormPrefix: (userId: string) => `users/${userId}/responsibility-forms/`,
   audioPrefix: (childId: string, sessionId: string) => `children/${childId}/sessions/${sessionId}/audio/`,
   sessionFolder: (childId: string, sessionDateISO: string, startTime: string, sessionId: string) =>
     `children/${childId}/sessions/${sessionDateISO}_${startTime.replace(":", "")}_${sessionId}`,
@@ -42,6 +43,9 @@ export const DOCUMENT_CONTENT_TYPES = [
   "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ];
+
+/** Signed forms are scans or photos of paper, so no Word files. */
+export const SIGNED_FORM_CONTENT_TYPES = DOCUMENT_CONTENT_TYPES.filter((t) => t === "application/pdf" || t.startsWith("image/"));
 
 /** Audio formats accepted by the Gemini API (the client converts anything else to WAV). */
 export const GEMINI_AUDIO_TYPES = [

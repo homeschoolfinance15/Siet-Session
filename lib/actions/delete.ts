@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { requireApproved } from "@/lib/auth/dal";
 import { audit } from "@/lib/audit";
 import { findChildForUser, findSessionForUser } from "@/lib/authz";
-import { storage, storageDriverName } from "@/lib/storage";
+import { SIGNED_FORM_CONTENT_TYPES, storage, storageDriverName } from "@/lib/storage";
 import { documentCategorySchema } from "@/lib/validation/child";
 import { fullName } from "@/lib/utils";
 
@@ -132,6 +132,9 @@ export async function updateDocumentAction(documentId: string, input: { label?: 
   if (!child) return { ok: false, error: "Document not found." };
   const parsed = docUpdateSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  if (parsed.data.category === "PULL_OUT_CONSENT" && !SIGNED_FORM_CONTENT_TYPES.includes(doc.mimeType)) {
+    return { ok: false, error: "A signed consent must be a PDF or a photo." };
+  }
   await db.childDocument.update({ where: { id: doc.id }, data: parsed.data });
   await audit({
     actorId: user.id,
