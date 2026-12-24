@@ -84,7 +84,7 @@ export function SessionNarrativeCard({
           <p className="text-xs text-muted-foreground">
             {signed
               ? "Printed at the end of the signed PDF. To change it, use Amend."
-              : "Built from the answers in the form below (no AI). Goes at the end of the note's PDF when you sign."}
+              : "Built from the answers in the form above (no AI). Goes at the end of the note's PDF when you sign."}
           </p>
         </div>
         {canEdit && mode.kind === "view" && (

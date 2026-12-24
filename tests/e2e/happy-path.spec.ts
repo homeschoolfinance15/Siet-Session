@@ -86,6 +86,16 @@ test("teacher signs a note end to end; admin sees it", async ({ browser, page })
   await expect(page.getByRole("button", { name: /Remove goal: Will take turns/ })).toBeVisible();
   await page.getByLabel("Short description of what you discussed").fill("Agreed to use the same turn-taking cue.");
 
+  // 4c. The narrative comes after the form, so it's built once everything is filled in
+  const build = page.getByRole("button", { name: "Build narrative" });
+  const buildBox = (await build.boundingBox())!;
+  const lastSection = (await page.locator('[id^="sec-"]').last().boundingBox())!;
+  expect(buildBox.y).toBeGreaterThan(lastSection.y + lastSection.height);
+  await build.click();
+  await expect(page.getByRole("textbox", { name: "Session narrative" })).not.toBeEmpty();
+  await page.getByRole("button", { name: "Approve & save" }).click();
+  await expect(page.getByText("Narrative saved")).toBeVisible();
+
   // 5. Review & sign
   await page.getByRole("button", { name: "Review & sign" }).click();
   const anyway = page.getByRole("button", { name: /Continue to sign anyway/ });

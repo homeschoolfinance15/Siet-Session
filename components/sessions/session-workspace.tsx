@@ -21,6 +21,8 @@ export function SessionWorkspace(props: {
   transcript: string;
   pristine: boolean;
   signer: SignerDefaults | null;
+  /** Rendered after the last form section (the session narrative). */
+  bottomSlot?: React.ReactNode;
 }) {
   const { childId, driver, transcript, pristine, signer, ...editorProps } = props;
   const form = useNoteForm();

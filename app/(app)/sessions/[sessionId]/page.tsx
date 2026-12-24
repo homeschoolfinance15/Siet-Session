@@ -136,20 +136,6 @@ export default async function SessionPage({ params }: { params: Promise<{ sessio
             ) : undefined
           }
         />
-        <SessionNarrativeCard
-          sessionId={s.id}
-          canEdit={s.status === "DRAFT" && (s.teacherId === user.id || user.role === "ADMIN")}
-          signed={s.status === "SIGNED"}
-          initial={
-            s.narrative
-              ? {
-                  text: s.narrative.text,
-                  updatedAt: s.narrative.updatedAt.toISOString(),
-                  updatedBy: narrativeBy,
-                }
-              : null
-          }
-        />
         <NoteFormProvider form={noteForm}>
           <SessionWorkspace
             sessionId={s.id}
@@ -163,6 +149,22 @@ export default async function SessionPage({ params }: { params: Promise<{ sessio
             header={{ startTime: s.startTime, endTime: s.endTime, mandateMinutes: s.child.mandateMinutes, indirectMinutes: s.child.indirectMinutes }}
             goals={s.child.goals.map((g) => ({ id: g.id, area: g.area, text: g.text }))}
             readOnly={!editable}
+            bottomSlot={
+              <SessionNarrativeCard
+                sessionId={s.id}
+                canEdit={s.status === "DRAFT" && (s.teacherId === user.id || user.role === "ADMIN")}
+                signed={s.status === "SIGNED"}
+                initial={
+                  s.narrative
+                    ? {
+                        text: s.narrative.text,
+                        updatedAt: s.narrative.updatedAt.toISOString(),
+                        updatedBy: narrativeBy,
+                      }
+                    : null
+                }
+              />
+            }
             signer={
               editable
                 ? { name: user.name, certificationNumber: user.certificationNumber, title: user.title, hasDefaultSignature: !!user.defaultSignatureKey }
