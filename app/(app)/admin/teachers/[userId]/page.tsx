@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SessionStatusBadge, UserStatusBadge } from "@/components/admin/status-badge";
+import { ResponsibilityFormCard } from "@/components/profile/responsibility-form-card";
 import { UserActions } from "@/components/admin/user-actions";
 import { SessionQuickActions } from "@/components/sessions/session-quick-actions";
 import { daysAgo, formatDateTime, formatDateUS, formatTime12, fullName, mandateLabel } from "@/lib/utils";
@@ -120,6 +121,7 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
             )}
           </CardContent>
         </Card>
+        <ResponsibilityFormCard userId={u.id} className="lg:col-span-3" />
         <Card className="lg:col-span-3">
           <CardHeader className="flex-row items-center justify-between">
             <CardTitle>Children</CardTitle>

@@ -1,6 +1,7 @@
 import { requireApproved } from "@/lib/auth/dal";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ResponsibilityFormCard } from "@/components/profile/responsibility-form-card";
 import { DefaultSignature, PasswordForm, ProfileForm } from "@/components/profile/profile-forms";
 
 export const metadata = { title: "Profile" };
@@ -22,6 +23,7 @@ export default async function ProfilePage() {
             />
           </CardContent>
         </Card>
+        {user.role === "TEACHER" && <ResponsibilityFormCard userId={user.id} />}
         <Card>
           <CardHeader>
             <CardTitle>Default signature</CardTitle>

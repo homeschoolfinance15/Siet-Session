@@ -28,7 +28,7 @@ export default async function TeachersPage({ searchParams }: { searchParams: Pro
   const users = await db.user.findMany({
     where,
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
-    include: { _count: { select: { children: { where: { archivedAt: null } }, sessions: true } } },
+    include: { _count: { select: { children: { where: { archivedAt: null } }, sessions: true, responsibilityForms: true } } },
     take: 200,
   });
 
@@ -72,6 +72,9 @@ export default async function TeachersPage({ searchParams }: { searchParams: Pro
                   </Link>
                   <UserStatusBadge status={u.status} />
                   {u.role === "ADMIN" && <Badge variant="secondary">Admin</Badge>}
+                  {u.role === "TEACHER" && u.status === "APPROVED" && u._count.responsibilityForms === 0 && (
+                    <Badge variant="muted">No responsibilities form</Badge>
+                  )}
                 </div>
                 <p className="truncate text-sm text-muted-foreground">{u.email}</p>
                 <p className="text-xs text-muted-foreground">

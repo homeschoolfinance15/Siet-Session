@@ -22,6 +22,11 @@ export function documentScope(user: CurrentUser): Prisma.ChildDocumentWhereInput
   return user.role === "ADMIN" ? {} : { child: { teacherId: user.id } };
 }
 
+/** A teacher's signed responsibilities forms: their own, or anyone's for admins. */
+export function responsibilityFormScope(user: CurrentUser): Prisma.ResponsibilityFormWhereInput {
+  return user.role === "ADMIN" ? {} : { userId: user.id };
+}
+
 export async function findChildForUser(user: CurrentUser, childId: string) {
   if (!childId || typeof childId !== "string") return null;
   return db.child.findFirst({ where: { id: childId, ...childScope(user) } });
@@ -35,6 +40,18 @@ export async function findSessionForUser(user: CurrentUser, sessionId: string) {
 export async function findDocumentForUser(user: CurrentUser, documentId: string) {
   if (!documentId || typeof documentId !== "string") return null;
   return db.childDocument.findFirst({ where: { id: documentId, ...documentScope(user) } });
+}
+
+export async function findResponsibilityFormForUser(user: CurrentUser, formId: string) {
+  if (!formId || typeof formId !== "string") return null;
+  return db.responsibilityForm.findFirst({ where: { id: formId, ...responsibilityFormScope(user) } });
+}
+
+/** The account whose responsibilities forms `user` may add to: themselves, or anyone for admins. */
+export async function findResponsibilityFormTeacher(user: CurrentUser, teacherId: string) {
+  if (!teacherId || typeof teacherId !== "string") return null;
+  if (user.role !== "ADMIN" && teacherId !== user.id) return null;
+  return db.user.findUnique({ where: { id: teacherId }, select: { id: true } });
 }
 
 /** Page helpers: 404 when not accessible. */
@@ -59,6 +76,12 @@ export async function apiDocument(user: CurrentUser, documentId: string) {
   const d = await findDocumentForUser(user, documentId);
   if (!d) throw new AuthError(404, "Not found");
   return d;
+}
+
+export async function apiResponsibilityForm(user: CurrentUser, formId: string) {
+  const f = await findResponsibilityFormForUser(user, formId);
+  if (!f) throw new AuthError(404, "Not found");
+  return f;
 }
 
 /** Only the session's own teacher may edit or sign it (signing is a personal certification). */

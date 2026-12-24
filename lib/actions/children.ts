@@ -15,6 +15,7 @@ import {
   storagePaths,
   DOCUMENT_CONTENT_TYPES,
   DOCUMENT_MAX_BYTES,
+  SIGNED_FORM_CONTENT_TYPES,
 } from "@/lib/storage";
 
 const CHILD_KEYS = ["firstName", "lastName", "nycId", "dob", "site", "mandateFrequency", "mandateMinutes", "indirectFrequency", "indirectMinutes", "notes"];
@@ -198,6 +199,10 @@ export async function registerDocumentAction(input: z.infer<typeof registerSchem
   if (info.size > DOCUMENT_MAX_BYTES || !DOCUMENT_CONTENT_TYPES.includes(contentType)) {
     await st.delete(pathname).catch(() => {});
     return { ok: false, error: "File type or size not allowed (PDF, image or Word, max 20 MB)." };
+  }
+  if (category === "PULL_OUT_CONSENT" && !SIGNED_FORM_CONTENT_TYPES.includes(contentType)) {
+    await st.delete(pathname).catch(() => {});
+    return { ok: false, error: "Upload the signed consent as a PDF or a photo." };
   }
   const existing = await db.childDocument.findUnique({ where: { storageKey: pathname } });
   if (existing) return { ok: true, id: existing.id };

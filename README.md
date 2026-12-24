@@ -28,7 +28,7 @@ shared. Admins approve teachers and oversee everything.
 | Teachers | Admins |
 | --- | --- |
 | Sign up → "Waiting for admin approval" until approved | First admin is created from `ADMIN_EMAIL` / `ADMIN_PASSWORD` |
-| Children: profile, NYC ID (duplicate warning), DOB, site, IEP mandate (direct and indirect, half steps like 7.5 allowed), IEP goals, documents (PDF/images/DOCX up to 20 MB) | Approve, reject, disable or re-enable users; promote or demote admins |
+| Children: profile, NYC ID (duplicate warning), DOB, site, IEP mandate (direct and indirect, half steps like 7.5 allowed), IEP goals, documents (PDF/images/DOCX up to 20 MB), and the signed pull-out consent (PDF or photo, Documents tab) | Approve, reject, disable or re-enable users; promote or demote admins |
 | Sessions: date, start and end time, site → **Draft** → **Signed** (locked) | See every teacher, child and session, with filters |
 | **First attend form** for each child: the date of the first session. A teacher can't start session notes for a child until it's submitted. Children who already have sessions aren't blocked; the teacher sees a reminder, with the earliest session date filled in | Submit or correct the first attend form for any child |
 | Describe the session by **typing** or **voice** (multiple clips, pause, re-record, playback). Voice is only transcribed, and the transcript stays editable | Reassign a child to another teacher |
@@ -38,6 +38,7 @@ shared. Admins approve teachers and oversee everything.
 | **Session narrative** card (top of the session page): **Build narrative** writes it from the form's answers with fixed rules (no AI); the teacher edits and approves it. Printed as the last section of the PDF (above the signature) when the note is signed; edit, rebuild or delete it while the note is a draft, and through Amend after signing | Add children for any teacher; edit details, goals and documents; delete children, drafts and signed notes (type `DELETE`) |
 | Delete own sessions, drafts and signed notes (signed: type `DELETE`), from the session page or the trash icon in the child's Sessions list; delete own children that have no signed notes (type the name); edit a document's label/category or delete it | |
 | Review → sign by drawing, typing, or a saved signature → PDF that looks like the paper form | ZIP export of signed PDFs, with a CSV manifest (includes each session's direct/indirect type and hours, for billing) |
+| Upload their own signed SEIT Responsibilities Form (dashboard reminder until it's there, then under Profile). It never blocks other work | See, add or remove any teacher's signed responsibilities form; the Teachers list marks who hasn't uploaded one |
 | Download, share the file through the phone's share sheet, or create a private link that expires and can be revoked | |
 | Amend a signed note: a new version that supersedes the original once it's signed | |
 | **Invoice (SEIT Service Form)** on the child's Sessions tab: choose a month or a week and print the DOE form filled in from the signed sessions, ten per form, with signature lines left blank to sign by hand | The same for any child, with separate forms per teacher |
@@ -246,7 +247,7 @@ What's covered:
 
 **Auth.** Email and password with bcrypt (cost 12). Database sessions use a random 256-bit token in an `httpOnly`, `SameSite=Lax`, `Secure` cookie, and only its SHA-256 hash is stored. Sessions last 30 days and slide forward with use. After 5 failed logins the account locks for 15 minutes, and logins are rate-limited per IP and per email. Disabling a user ends all their sessions immediately. Every server action and route handler checks permissions on the server, and records outside your scope return 404.
 
-**Scoping.** Teachers see only their own children and sessions. Admins see everything. Only the teacher who owns a session can edit or sign it, because signing is a personal certification. When a child is reassigned, the new teacher gets the profile, goals and documents. Past sessions stay with the teacher who ran them.
+**Scoping.** Teachers see only their own children and sessions. Admins see everything. A signed responsibilities form is visible only to that teacher and admins. Only the teacher who owns a session can edit or sign it, because signing is a personal certification. When a child is reassigned, the new teacher gets the profile, goals and documents. Past sessions stay with the teacher who ran them.
 
 **AI.**
 - Gemini is called only from the server, using `responseSchema` structured output.
@@ -275,6 +276,7 @@ The download name is `{LastName}_{FirstName}_SEIT_Note_{YYYY-MM-DD}_{HHmm}.pdf`,
 - signups and approvals
 - user changes
 - children, goals and documents (including views and downloads)
+- signed responsibilities forms (upload, view, download, delete)
 - session creation, AI parsing and transcription, signing, amendments, PDF views and downloads
 - share link creation, revocation and access
 - service forms opened for printing

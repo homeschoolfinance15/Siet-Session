@@ -2,7 +2,21 @@
 import { uploadPresigned } from "@vercel/blob/client";
 import type { StorageDriverName } from "./types";
 
-export type ClientUploadPayload = { kind: "document"; childId: string } | { kind: "audio"; sessionId: string };
+export type ClientUploadPayload =
+  | { kind: "document"; childId: string }
+  | { kind: "responsibility-form"; userId: string }
+  | { kind: "audio"; sessionId: string };
+
+/** The file's type, worked out from its name when the browser doesn't know it (e.g. HEIC). */
+export function guessContentType(f: File) {
+  if (f.type) return f.type;
+  const n = f.name.toLowerCase();
+  if (n.endsWith(".pdf")) return "application/pdf";
+  if (n.endsWith(".docx")) return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  if (n.endsWith(".doc")) return "application/msword";
+  if (n.endsWith(".heic")) return "image/heic";
+  return "application/octet-stream";
+}
 
 /** Safe, short file name for storage paths (the original name is kept in the DB). */
 export function safeStorageName(name: string, fallbackExt = "") {

@@ -11,6 +11,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { GoalsManager } from "@/components/children/goals-manager";
 import { DocumentsPanel } from "@/components/children/documents-panel";
+import { SignedFormCard } from "@/components/common/signed-form-card";
 import { SessionsTab } from "@/components/sessions/sessions-tab";
 import { ReassignChild } from "@/components/admin/reassign-child";
 import { DeleteChildButton } from "@/components/children/delete-child-button";
@@ -191,21 +192,40 @@ async function DocumentsTab({ childId, canEdit }: { childId: string; canEdit: bo
     orderBy: { createdAt: "desc" },
     include: { uploadedBy: { select: { name: true } } },
   });
+  const driver = storageDriverName();
+  const consents = docs.filter((d) => d.category === "PULL_OUT_CONSENT");
+  const others = docs.filter((d) => d.category !== "PULL_OUT_CONSENT");
   return (
-    <DocumentsPanel
-      childId={childId}
-      canEdit={canEdit}
-      driver={storageDriverName()}
-      docs={docs.map((d) => ({
-        id: d.id,
-        category: d.category,
-        label: d.label,
-        fileName: d.fileName,
-        mimeType: d.mimeType,
-        sizeBytes: d.sizeBytes,
-        createdAt: d.createdAt.toISOString(),
-        uploadedBy: d.uploadedBy.name,
-      }))}
-    />
+    <div className="flex flex-col gap-4">
+      <SignedFormCard
+        target={{ kind: "pull-out-consent", childId }}
+        title="Signed pull-out consent"
+        description="The Child Care Site Pull-Out Consent, signed by the parent and the site director. Only needed if this child is taken out of the classroom."
+        canEdit={canEdit}
+        driver={driver}
+        files={consents.map((d) => ({
+          id: d.id,
+          fileName: d.fileName,
+          sizeBytes: d.sizeBytes,
+          createdAt: d.createdAt.toISOString(),
+          uploadedBy: d.uploadedBy.name,
+        }))}
+      />
+      <DocumentsPanel
+        childId={childId}
+        canEdit={canEdit}
+        driver={driver}
+        docs={others.map((d) => ({
+          id: d.id,
+          category: d.category,
+          label: d.label,
+          fileName: d.fileName,
+          mimeType: d.mimeType,
+          sizeBytes: d.sizeBytes,
+          createdAt: d.createdAt.toISOString(),
+          uploadedBy: d.uploadedBy.name,
+        }))}
+      />
+    </div>
   );
 }

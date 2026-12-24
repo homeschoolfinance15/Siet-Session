@@ -42,6 +42,8 @@ enum DocumentCategory {
   IEP
   MANDATE
   EVALUATION
+  /// Signed Child Care Site Pull-Out Consent
+  PULL_OUT_CONSENT
   OTHER
 }
 
@@ -76,6 +78,8 @@ model User {
   sessions         Session[]            @relation("SessionTeacher")
   signedSessions   Session[]            @relation("SessionSigner")
   documents        ChildDocument[]
+  responsibilityForms         ResponsibilityForm[] @relation("ResponsibilityFormTeacher")
+  uploadedResponsibilityForms ResponsibilityForm[] @relation("ResponsibilityFormUploader")
   shareLinks       ShareLink[]
   auditLogs        AuditLog[]
   firstAttendForms FirstAttendForm[]
@@ -192,6 +196,22 @@ model ChildDocument {
   createdAt    DateTime         @default(now())
 
   @@index([childId])
+}
+
+/// Signed SEIT Responsibilities Form, kept on the teacher's account.
+model ResponsibilityForm {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation("ResponsibilityFormTeacher", fields: [userId], references: [id])
+  uploadedById String
+  uploadedBy   User     @relation("ResponsibilityFormUploader", fields: [uploadedById], references: [id])
+  fileName     String
+  mimeType     String
+  sizeBytes    Int
+  storageKey   String   @unique
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
 }
 
 model Session {

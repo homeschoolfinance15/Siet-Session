@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CheckCircle2, ChevronRight, FilePen, Plus, Users } from "lucide-react";
+import { CheckCircle2, ChevronRight, FilePen, FileText, Plus, Users } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireApproved } from "@/lib/auth/dal";
 import { PageHeader, EmptyState } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Alert } from "@/components/ui/alert";
 import { ChildCard } from "@/components/children/child-card";
 import { SessionQuickActions } from "@/components/sessions/session-quick-actions";
 import { coerceSessionNote } from "@/lib/schema/sessionNote";
@@ -88,6 +89,7 @@ export default async function Dashboard() {
     where: { teacherId: u.id, archivedAt: null, supersededAt: null, sessionDate: { gte: monday, lte: sunday } },
     select: { childId: true, startTime: true, endTime: true, formData: true },
   });
+  const needsResponsibilityForm = u.role === "TEACHER" && (await db.responsibilityForm.count({ where: { userId: u.id } })) === 0;
   const weekMap = new Map<string, WeekDone>();
   for (const s of weekSessions) {
     const done = weekMap.get(s.childId) ?? { sessions: 0, direct: 0, indirect: 0 };
@@ -111,6 +113,15 @@ export default async function Dashboard() {
         }
       />
       <div className="flex flex-col gap-4">
+        {needsResponsibilityForm && (
+          <Alert variant="warning" className="items-center">
+            <FileText />
+            <p className="flex-1">Upload your signed SEIT Responsibilities Form.</p>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/profile#responsibility-form">Upload</Link>
+            </Button>
+          </Alert>
+        )}
         {drafts.length > 0 && (
           <Card className="border-draft/50">
             <CardHeader>

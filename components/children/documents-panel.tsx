@@ -10,7 +10,7 @@ import { Field } from "@/components/ui/field";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/layout/page-header";
 import { registerDocumentAction, deleteDocumentAction } from "@/lib/actions/children";
-import { uploadToStorage, safeStorageName } from "@/lib/storage/client";
+import { guessContentType, uploadToStorage, safeStorageName } from "@/lib/storage/client";
 import { STORAGE_MESSAGE, type StorageDriverName } from "@/lib/storage/types";
 import { Alert } from "@/components/ui/alert";
 import { formatBytes } from "@/lib/utils";
@@ -19,7 +19,7 @@ import { EditDocumentButton } from "./edit-document-button";
 const MAX = 20 * 1024 * 1024;
 const ACCEPT =
   "application/pdf,image/*,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-const CATEGORY_LABELS = { IEP: "IEP", MANDATE: "Mandate", EVALUATION: "Evaluation", OTHER: "Other" } as const;
+const CATEGORY_LABELS = { IEP: "IEP", MANDATE: "Mandate", EVALUATION: "Evaluation", PULL_OUT_CONSENT: "Signed pull-out consent", OTHER: "Other" } as const;
 
 type Doc = {
   id: string;
@@ -31,16 +31,6 @@ type Doc = {
   createdAt: string;
   uploadedBy: string;
 };
-
-function guessType(f: File) {
-  if (f.type) return f.type;
-  const n = f.name.toLowerCase();
-  if (n.endsWith(".pdf")) return "application/pdf";
-  if (n.endsWith(".docx")) return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-  if (n.endsWith(".doc")) return "application/msword";
-  if (n.endsWith(".heic")) return "image/heic";
-  return "application/octet-stream";
-}
 
 export function DocumentsPanel({
   childId,
@@ -67,7 +57,7 @@ export function DocumentsPanel({
     const file = fileRef.current?.files?.[0];
     if (!file) return setError("Choose a file first.");
     if (file.size > MAX) return setError("That file is larger than 20 MB.");
-    const contentType = guessType(file);
+    const contentType = guessContentType(file);
     try {
       setProgress(0);
       const { pathname } = await uploadToStorage({
