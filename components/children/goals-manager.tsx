@@ -9,19 +9,21 @@ import { Field } from "@/components/ui/field";
 import { Badge } from "@/components/ui/badge";
 import { SubmitButton } from "@/components/auth/submit-button";
 import { addGoalAction, updateGoalAction } from "@/lib/actions/children";
-import { GOAL_AREAS } from "@/lib/schema/sessionNote";
-import { GOAL_AREA_LABELS } from "@/lib/schema/labels";
+import { choiceLabel, shownChoices } from "@/lib/schema/note-form";
+import { useNoteForm } from "@/components/note-form-provider";
 import { cn } from "@/lib/utils";
 
-type Goal = { id: string; area: (typeof GOAL_AREAS)[number]; text: string; active: boolean };
+type Goal = { id: string; area: string; text: string; active: boolean };
 
-function AreaSelect(props: React.ComponentProps<typeof NativeSelect>) {
+/** `current` keeps a goal's own area in the list, even if Settings no longer offers it. */
+function AreaSelect({ current, ...props }: React.ComponentProps<typeof NativeSelect> & { current?: string }) {
+  const form = useNoteForm();
   return (
     <NativeSelect {...props}>
       <option value="">Choose goal area…</option>
-      {GOAL_AREAS.map((a) => (
-        <option key={a} value={a}>
-          {GOAL_AREA_LABELS[a]}
+      {shownChoices(form, "goal_areas", [current ?? null]).map((a) => (
+        <option key={a.value} value={a.value}>
+          {a.label}
         </option>
       ))}
     </NativeSelect>
@@ -29,6 +31,7 @@ function AreaSelect(props: React.ComponentProps<typeof NativeSelect>) {
 }
 
 function GoalRow({ goal, canEdit }: { goal: Goal; canEdit: boolean }) {
+  const form = useNoteForm();
   const [editing, setEditing] = useState(false);
   const [area, setArea] = useState<string>(goal.area);
   const [text, setText] = useState(goal.text);
@@ -46,7 +49,7 @@ function GoalRow({ goal, canEdit }: { goal: Goal; canEdit: boolean }) {
   if (editing) {
     return (
       <li className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-3">
-        <AreaSelect value={area} onChange={(e) => setArea(e.target.value)} aria-label="Goal area" />
+        <AreaSelect current={goal.area} value={area} onChange={(e) => setArea(e.target.value)} aria-label="Goal area" />
         <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} aria-label="Goal text" />
         <div className="flex justify-end gap-2">
           <Button size="sm" variant="ghost" onClick={() => setEditing(false)} disabled={pending}>
@@ -63,7 +66,7 @@ function GoalRow({ goal, canEdit }: { goal: Goal; canEdit: boolean }) {
     <li className={cn("flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-start", !goal.active && "opacity-60")}>
       <div className="min-w-0 flex-1">
         <div className="mb-1 flex flex-wrap items-center gap-2">
-          <Badge variant="secondary">{GOAL_AREA_LABELS[goal.area]}</Badge>
+          <Badge variant="secondary">{choiceLabel(form, "goal_areas", goal.area)}</Badge>
           {!goal.active && <Badge variant="muted">Inactive</Badge>}
         </div>
         <p className="whitespace-pre-wrap text-sm">{goal.text}</p>

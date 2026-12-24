@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireApproved } from "@/lib/auth/dal";
 import { audit } from "@/lib/audit";
+import { getOrg } from "@/lib/org";
 import { canEditSession, findSessionForUser } from "@/lib/authz";
 import { sha256Hex } from "@/lib/crypto";
 import { coerceSessionNote, normalizeSessionNote, upgradeDraftNote } from "@/lib/schema/sessionNote";
@@ -28,6 +29,8 @@ const signInput = z.object({
   saveAsDefault: z.boolean(),
   confirmWarnings: z.boolean(),
   certify: z.literal(true, { error: "Check the certification box to sign." }),
+  /** The certification the teacher saw. It must still be the organization's, because it's printed on the note. */
+  certification: z.string().max(300),
   /** updatedAt the client last saw — guards against signing content the teacher hasn't seen. */
   expectedUpdatedAt: z.string().nullable(),
 });
@@ -62,9 +65,12 @@ export async function signSessionAction(sessionId: string, input: SignInput): Pr
   }
 
   // ---- Server-side re-validation (never trust the client) ----
-  const child = await db.child.findUniqueOrThrow({ where: { id: s.childId } });
+  const [child, org] = await Promise.all([db.child.findUniqueOrThrow({ where: { id: s.childId } }), getOrg()]);
+  if (d.certification !== org.noteForm.certification) {
+    return { ok: false, error: "The wording you certify was changed in Settings. Reload the page, read it, and sign again." };
+  }
   const note = normalizeSessionNote(upgradeDraftNote(coerceSessionNote(s.formData)));
-  const check = validateForSigning(note, { startTime: s.startTime, endTime: s.endTime, mandateMinutes: child.mandateMinutes, indirectMinutes: child.indirectMinutes });
+  const check = validateForSigning(note, { startTime: s.startTime, endTime: s.endTime, mandateMinutes: child.mandateMinutes, indirectMinutes: child.indirectMinutes }, org.noteForm);
   if (Object.keys(check.errors).length) {
     return { ok: false, error: "Some required items are missing. Fix them and sign again.", errors: check.errors };
   }
@@ -94,6 +100,7 @@ export async function signSessionAction(sessionId: string, input: SignInput): Pr
   // ---- Generate & store the PDF ----
   const pdfInput = await loadNotePdfInput(s.id, { png, signedName, certificationNumber, title, signedAt });
   pdfInput.note = note;
+  pdfInput.form = org.noteForm;
   const pdf = await renderSessionNotePdf(pdfInput);
   const pdfSha256 = sha256Hex(Buffer.from(pdf));
   const folder = storagePaths.sessionFolder(s.childId, toISODate(s.sessionDate), s.startTime, s.id);
@@ -110,6 +117,7 @@ export async function signSessionAction(sessionId: string, input: SignInput): Pr
       data: {
         status: "SIGNED",
         formData: note,
+        noteForm: org.noteForm,
         signedAt,
         signedById: user.id,
         signedName,

@@ -3,6 +3,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { renderSessionNotePdf } from "@/lib/pdf/sessionNotePdf";
 import { sampleNote, samplePdfInput } from "@/lib/pdf/sample";
+import { standardNoteForm } from "@/lib/schema/note-form";
+import { emptySessionNote } from "@/lib/schema/sessionNote";
 
 /**
  * PDF snapshot: the text layer (with positions rounded to whole points) must stay stable.
@@ -131,5 +133,26 @@ describe("session note PDF", () => {
       await renderSessionNotePdf(samplePdfInput(sampleNote(), { signature, version: 2, amendmentOf: { signedAt: new Date("2026-11-01T15:00:00Z") } })),
     );
     expect(pages[0]!.join("\n")).toMatch(/Amended note \(version 2\) – replaces the note signed 11\/01\/2026/);
+  });
+
+  it("prints the organization's own wording, sections and choices", async () => {
+    const form = standardNoteForm();
+    form.title = "Home Visit Note";
+    form.certification = "I confirm this visit took place.";
+    form.footer = "";
+    form.sections.support_given.title = "HELP GIVEN TO THE CHILD DURING THE VISIT";
+    form.sections.behavior.hidden = true;
+    form.sections.plan_for_next_session.hidden = true;
+    form.choices.activities = [{ value: "custom_kitchen_a1", label: "Kitchen", hidden: false }, ...form.choices.activities.map((c) => ({ ...c, hidden: c.value !== "snack_meal" }))];
+    const note = sampleNote();
+    note.activity_setting.selected = ["custom_kitchen_a1"];
+    note.behavior = emptySessionNote().behavior;
+    note.plan_for_next_session = null;
+    const text = (await textLayer(await renderSessionNotePdf(samplePdfInput(note, { signature, form })))).flat().map((l) => l.replace(/^\S+ /, ""));
+    expect(text).toContain("Almond Tree NY Inc. - Home Visit Note");
+    expect(text).toContain("I confirm this visit took place.");
+    expect(text).toEqual(expect.arrayContaining(["Kitchen", "Snack / meal"]));
+    for (const gone of ["Circle / whole group", "BEHAVIOR", "PLAN FOR NEXT SESSION"]) expect(text).not.toContain(gone);
+    expect(text.join(" ")).toContain("HELP GIVEN TO THE CHILD DURING THE VISIT");
   });
 });

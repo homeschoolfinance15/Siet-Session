@@ -52,6 +52,7 @@ describe.skipIf(!hasDb)("deleting sessions, children and documents (integration)
       saveAsDefault: false,
       confirmWarnings: true,
       certify: true,
+      certification: "I certify that I provided this session as recorded.",
       expectedUpdatedAt: null,
     });
     if (!r.ok) throw new Error(`sign failed: ${JSON.stringify(r)}`);

@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 
 const LINKS = [
   { href: "/admin/settings", label: "Organization" },
+  { href: "/admin/settings/session-note", label: "Session note" },
   { href: "/admin/settings/invoice", label: "Invoice" },
   { href: "/admin/settings/forms", label: "Forms" },
   { href: "/admin/settings/ai", label: "AI and recordings" },

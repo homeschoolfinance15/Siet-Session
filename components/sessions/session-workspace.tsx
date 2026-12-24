@@ -2,6 +2,7 @@
 import * as React from "react";
 import type { SessionNote } from "@/lib/schema/sessionNote";
 import type { StorageDriverName } from "@/lib/storage/types";
+import { useNoteForm } from "@/components/note-form-provider";
 import { validateForSigning } from "@/lib/validation/signing";
 import { SessionEditor, type ChildGoalOption, type EditorApi, type EditorHeader } from "./session-editor";
 import { DescribePanel } from "./describe-panel";
@@ -22,9 +23,10 @@ export function SessionWorkspace(props: {
   signer: SignerDefaults | null;
 }) {
   const { childId, driver, transcript, pristine, signer, ...editorProps } = props;
+  const form = useNoteForm();
   const [signApi, setSignApi] = React.useState<EditorApi | null>(null);
   const [open, setOpen] = React.useState(false);
-  const warnings = signApi ? validateForSigning(signApi.note, props.header).warnings : [];
+  const warnings = signApi ? validateForSigning(signApi.note, props.header, form).warnings : [];
   return (
     <>
       <SessionEditor

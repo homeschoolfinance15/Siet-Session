@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { GoalsManager } from "@/components/children/goals-manager";
+import { NoteFormProvider } from "@/components/note-form-provider";
 import { DocumentsPanel } from "@/components/children/documents-panel";
 import { SignedFormCard } from "@/components/common/signed-form-card";
 import { SessionsTab } from "@/components/sessions/sessions-tab";
@@ -91,7 +92,7 @@ export default async function ChildPage({
 }
 
 async function DetailsTab({ childId, canEdit, isAdmin }: { childId: string; canEdit: boolean; isAdmin: boolean }) {
-  const { childIdLabel } = await getOrg();
+  const { childIdLabel, noteForm } = await getOrg();
   const child = await db.child.findUniqueOrThrow({
     where: { id: childId },
     include: {
@@ -153,11 +154,13 @@ async function DetailsTab({ childId, canEdit, isAdmin }: { childId: string; canE
           <CardTitle>IEP goals</CardTitle>
         </CardHeader>
         <CardContent>
-          <GoalsManager
-            childId={child.id}
-            canEdit={canEdit}
-            goals={child.goals.map((g) => ({ id: g.id, area: g.area, text: g.text, active: g.active }))}
-          />
+          <NoteFormProvider form={noteForm}>
+            <GoalsManager
+              childId={child.id}
+              canEdit={canEdit}
+              goals={child.goals.map((g) => ({ id: g.id, area: g.area, text: g.text, active: g.active }))}
+            />
+          </NoteFormProvider>
         </CardContent>
       </Card>
       {canEdit && (

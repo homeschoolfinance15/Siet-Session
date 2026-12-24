@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { getOrg } from "@/lib/org";
 import { apiRequireApproved, authErrorResponse } from "@/lib/auth/dal";
 import { apiSession, canEditSession } from "@/lib/authz";
 import { audit } from "@/lib/audit";
@@ -38,7 +39,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ sessionId: str
     await db.session.update({ where: { id: s.id }, data: { transcript: text } });
 
     try {
-      const result = await parseSessionDescription(buildParseContext(s, child, child.goals), redacted);
+      const result = await parseSessionDescription(buildParseContext(s, child, child.goals), redacted, (await getOrg()).noteForm);
       await db.session.update({
         where: { id: s.id },
         data: {

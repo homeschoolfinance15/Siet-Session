@@ -4,36 +4,15 @@ import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import type { SessionNote } from "@/lib/schema/sessionNote";
 import {
-  ACTIVITY_SETTINGS,
-  BEHAVIORS,
-  BEHAVIOR_LENGTHS,
-  COLLAB_LOG_WITH,
-  ENGAGEMENT,
-  GOAL_AREAS,
-  INTENSITIES,
-  PROGRESS,
-  PROGRESS_AFTER_BREAK,
-  RELATED_PROVIDERS,
-  STRATEGIES,
-  SUPPORT_DEGREES,
-  SUPPORT_TYPES,
-} from "@/lib/schema/sessionNote";
-import {
-  ACTIVITY_LABELS,
-  BEHAVIOR_LABELS,
-  BEHAVIOR_LENGTH_LABELS,
-  COLLAB_LOG_WITH_LABELS,
-  ENGAGEMENT_LABELS,
-  GOAL_AREA_LABELS,
-  INTENSITY_LABELS,
-  PROGRESS_AFTER_BREAK_LABELS,
-  PROGRESS_LABELS,
-  RELATED_PROVIDER_LABELS,
-  SECTION_LABELS,
-  STRATEGY_LABELS,
-  SUPPORT_DEGREE_LABELS,
-  SUPPORT_TYPE_LABELS,
-} from "@/lib/schema/labels";
+  NOTE_SECTION_IDS,
+  hasStandardChoices,
+  shownChoices,
+  showsSection,
+  standardNoteForm,
+  type ChoiceList,
+  type NoteForm,
+  type NoteSectionId,
+} from "@/lib/schema/note-form";
 import { normalizeSessionNote } from "@/lib/schema/sessionNote";
 import { DEFAULT_TERMS, DEFAULT_TIME_ZONE, hexToRgb } from "@/lib/org-defaults";
 import { formatDateUS, formatTime12 } from "@/lib/utils";
@@ -56,6 +35,8 @@ export type NotePdfInput = {
   endTime: string;
   mandate: { frequency: number | null; minutes: number | null };
   note: SessionNote;
+  /** The organization's wording, sections and choices; the standard form when left out. */
+  form?: NoteForm;
   /** The teacher-approved session narrative; printed as the last section, above the signature. */
   narrative?: string | null;
   signature: {
@@ -305,44 +286,43 @@ function layoutTokens(f: Fonts, tokens: Token[], x0: number, x1: number): { plac
   return { placed, lines: line + 1 };
 }
 
-const checks = <T extends string>(opts: readonly T[], labels: Record<T, string>, selected: readonly T[]): Token[] =>
-  opts.map((o) => ({ k: "check" as const, on: selected.includes(o), label: labels[o] }));
+/** The choices of a list as checkboxes. "Other" is drawn separately, with the line for its text. */
+const checks = (form: NoteForm, list: ChoiceList, used: readonly (string | null)[]): Token[] =>
+  shownChoices(form, list, used)
+    .filter((c) => c.value !== "other")
+    .map((c) => ({ k: "check" as const, on: used.includes(c.value), label: c.label }));
 
-/** Checkbox options split onto rows exactly as on the paper form. */
-function rows<T extends string>(opts: readonly T[], labels: Record<T, string>, selected: readonly T[], breaks: number[]): Token[] {
-  const out: Token[] = [];
-  opts.forEach((o, i) => {
-    if (breaks.includes(i)) out.push({ k: "br" });
-    out.push({ k: "check", on: selected.includes(o), label: labels[o] });
-  });
-  return out;
+/** Checkboxes split onto rows exactly as on the paper form, as long as the list is the standard one. */
+function rows(form: NoteForm, list: ChoiceList, used: readonly string[], breaks: number[]): Token[] {
+  const split = hasStandardChoices(form, list);
+  return checks(form, list, used).flatMap((t, i): Token[] => (split && breaks.includes(i) ? [{ k: "br" }, t] : [t]));
+}
+
+function otherCheck(form: NoteForm, list: ChoiceList, used: readonly string[], text: string | null): Token[] {
+  const choice = shownChoices(form, list, used).find((c) => c.value === "other");
+  if (!choice) return [];
+  const on = used.includes("other");
+  return [
+    { k: "check", on, label: `${choice.label}:` },
+    { k: "fill", s: on ? text : null, min: 36 },
+  ];
 }
 
 // ---------- Sections ----------
 
-type Section = { title: string[]; caption?: string; tokens: Token[]; minLines: number };
+type Section = { title: string[]; caption: string[]; tokens: Token[]; minLines: number };
 
 /** One box per log entry, so an entry never gets mixed up with the next one. */
-function collaborationSections(n: SessionNote): Section[] {
-  const caption = SECTION_LABELS.collaboration_log.caption;
-  if (!n.collaboration_log.length) {
-    return [{ title: ["COLLABORATION LOG"], caption, minLines: 1, tokens: [{ k: "text", s: "No entries for this session." }] }];
-  }
+function collaborationBoxes(n: SessionNote, form: NoteForm): Box[] {
+  if (!n.collaboration_log.length) return [{ minLines: 1, tokens: [{ k: "text", s: "No entries for this session." }] }];
   return n.collaboration_log.map((e, i, all) => ({
-    title: ["COLLABORATION LOG", ...(all.length > 1 ? [`${i + 1} of ${all.length}`] : [])],
-    caption,
+    titleLine: all.length > 1 ? `${i + 1} of ${all.length}` : undefined,
     minLines: 3,
     tokens: [
       { k: "text", s: "With:" },
-      ...checks(COLLAB_LOG_WITH, COLLAB_LOG_WITH_LABELS, e.with ? [e.with] : []),
+      ...checks(form, "collab_with", [e.with]),
       { k: "br" },
-      ...(e.with === "related_provider"
-        ? ([
-            { k: "text", s: "Provider:" },
-            ...checks(RELATED_PROVIDERS, RELATED_PROVIDER_LABELS, e.provider_type ? [e.provider_type] : []),
-            { k: "br" },
-          ] satisfies Token[])
-        : []),
+      ...(e.with === "related_provider" ? ([{ k: "text", s: "Provider:" }, ...checks(form, "related_providers", [e.provider_type]), { k: "br" }] satisfies Token[]) : []),
       { k: "text", s: e.goals.length > 1 ? "Goals discussed:" : "Goal discussed:" },
       { k: "fill", s: e.goals.map((g, j) => (e.goals.length > 1 ? `(${j + 1}) ${g.goal_text.trim()}` : g.goal_text.trim())).join("  ") || null, min: 330 },
       { k: "br" },
@@ -352,83 +332,76 @@ function collaborationSections(n: SessionNote): Section[] {
   }));
 }
 
-function buildSections(n: SessionNote): Section[] {
-  const other = (label: string, on: boolean, text: string | null): Token[] => [
-    { k: "check", on, label },
-    { k: "fill", s: on ? text : null, min: 36 },
-  ];
-  const goalsText =
-    n.goals_addressed
-      .filter((g) => g.goal_text.trim())
-      .map((g, i, arr) => (arr.length > 1 ? `(${i + 1}) ${g.goal_text.trim()}` : g.goal_text.trim()))
-      .join("  ") || null;
-
-  const goalAreaOpts = GOAL_AREAS.filter((a) => a !== "other");
-  const strategyOpts = STRATEGIES.filter((s) => s !== "other");
-  const engagementOpts = ENGAGEMENT.filter((s) => s !== "other");
-  const behaviorOpts = BEHAVIORS.filter((s) => s !== "other");
-
-  const progressTokens: Token[] = [];
-  const goalsWithText = n.goals_addressed.filter((g) => g.goal_text.trim() || g.progress);
-  const progressGoals = goalsWithText.length ? goalsWithText : n.goals_addressed.slice(0, 1);
-  progressGoals.forEach((g, i) => {
-    if (i > 0) progressTokens.push({ k: "br" });
-    if (progressGoals.length > 1) progressTokens.push({ k: "text", s: `Goal ${i + 1}:`, bold: true });
-    progressTokens.push(...checks(PROGRESS, PROGRESS_LABELS, g.progress ? [g.progress] : []));
-  });
-  progressTokens.push({ k: "br" }, { k: "text", s: "After a break:" });
-  progressTokens.push(...checks(PROGRESS_AFTER_BREAK, PROGRESS_AFTER_BREAK_LABELS, n.progress_after_break ? [n.progress_after_break] : []));
-
-  const o = n.child_outcome;
-  const fmtNum = (v: number | null) => (v == null ? null : Number.isInteger(v) ? String(v) : v.toFixed(1));
-
+function progressTokens(n: SessionNote, form: NoteForm): Token[] {
+  const withText = n.goals_addressed.filter((g) => g.goal_text.trim() || g.progress);
+  const goals = withText.length ? withText : n.goals_addressed.slice(0, 1);
   return [
+    ...goals.flatMap((g, i): Token[] => [
+      ...(i > 0 ? [{ k: "br" } as const] : []),
+      ...(goals.length > 1 ? [{ k: "text", s: `Goal ${i + 1}:`, bold: true } as const] : []),
+      ...checks(form, "progress", [g.progress]),
+    ]),
+    { k: "br" },
+    { k: "text", s: "After a break:" },
+    ...checks(form, "progress_after_break", [n.progress_after_break]),
+  ];
+}
+
+const fmtNum = (v: number | null) => (v == null ? null : Number.isInteger(v) ? String(v) : v.toFixed(1));
+
+type Box = { titleLine?: string; tokens: Token[]; minLines: number };
+
+/** The sections drawn as a table. The two with ruled lines (performance and plan) are drawn after it. */
+const TABLE: { [K in Exclude<NoteSectionId, "child_performance_narrative" | "plan_for_next_session">]: (n: SessionNote, form: NoteForm) => Box[] } = {
+  goal_areas: (n, form) => {
+    const goals = n.goals_addressed.map((g) => g.goal_text.trim()).filter(Boolean);
+    return [
+      {
+        minLines: 3,
+        tokens: [
+          ...rows(form, "goal_areas", n.goal_areas.selected, [5]),
+          ...otherCheck(form, "goal_areas", n.goal_areas.selected, n.goal_areas.other_text),
+          { k: "br" },
+          { k: "text", s: "IEP goal or objective addressed:" },
+          { k: "fill", s: goals.map((g, i) => (goals.length > 1 ? `(${i + 1}) ${g}` : g)).join("  ") || null, min: 300 },
+        ],
+      },
+    ];
+  },
+  activity_setting: (n, form) => [
     {
-      title: ["IEP GOAL AREA(S)"],
-      caption: SECTION_LABELS.goal_areas.caption,
       minLines: 3,
       tokens: [
-        ...rows(goalAreaOpts, GOAL_AREA_LABELS, n.goal_areas.selected, [5]),
-        ...other("Other:", n.goal_areas.selected.includes("other"), n.goal_areas.other_text),
-        { k: "br" },
-        { k: "text", s: "IEP goal or objective addressed:" },
-        { k: "fill", s: goalsText, min: 300 },
-      ],
-    },
-    {
-      title: ["ACTIVITY / SETTING"],
-      caption: SECTION_LABELS.activity_setting.caption,
-      minLines: 3,
-      tokens: [
-        ...rows(ACTIVITY_SETTINGS, ACTIVITY_LABELS, n.activity_setting.selected, [6]),
+        ...rows(form, "activities", n.activity_setting.selected, [6]),
         { k: "br" },
         { k: "text", s: "Describe the activity:" },
         { k: "fill", s: n.activity_setting.description, min: 330 },
       ],
     },
+  ],
+  strategies_used: (n, form) => [
     {
-      title: ["STRATEGIES USED"],
-      caption: SECTION_LABELS.strategies_used.caption,
       minLines: 3,
       tokens: [
-        ...rows(strategyOpts, STRATEGY_LABELS, n.strategies_used.selected, [6, 12]),
-        ...other("Other:", n.strategies_used.selected.includes("other"), n.strategies_used.other_text),
+        ...rows(form, "strategies", n.strategies_used.selected, [6, 12]),
+        ...otherCheck(form, "strategies", n.strategies_used.selected, n.strategies_used.other_text),
       ],
     },
+  ],
+  support_given: (n, form) => [
     {
-      title: ["SUPPORT GIVEN"],
-      caption: SECTION_LABELS.support_given.caption,
       minLines: 2,
       tokens: [
         { k: "text", s: "Type:" },
-        ...checks(SUPPORT_TYPES, SUPPORT_TYPE_LABELS, n.support_given.types),
+        ...checks(form, "support_types", n.support_given.types),
         { k: "br" },
         { k: "text", s: "Degree:" },
-        ...checks(SUPPORT_DEGREES, SUPPORT_DEGREE_LABELS, n.support_given.degree ? [n.support_given.degree] : []),
+        ...checks(form, "support_degrees", [n.support_given.degree]),
       ],
     },
+  ],
+  child_outcome: ({ child_outcome: o }) => [
     {
-      title: ["CHILD'S OUTCOME"],
       minLines: 1,
       tokens: [
         { k: "text", s: "Accuracy / success:" },
@@ -440,27 +413,23 @@ function buildSections(n: SessionNote): Section[] {
         { k: "text", s: "opportunities" },
       ],
     },
+  ],
+  child_response_engagement: (n, form) => [
     {
-      title: ["CHILD RESPONSE /", "ENGAGEMENT"],
       minLines: 2,
       tokens: [
-        ...rows(engagementOpts, ENGAGEMENT_LABELS, n.child_response_engagement.selected, [4]),
-        ...other("Other:", n.child_response_engagement.selected.includes("other"), n.child_response_engagement.other_text),
+        ...rows(form, "engagement", n.child_response_engagement.selected, [4]),
+        ...otherCheck(form, "engagement", n.child_response_engagement.selected, n.child_response_engagement.other_text),
       ],
     },
+  ],
+  progress: (n, form) => [{ minLines: 2, tokens: progressTokens(n, form) }],
+  behavior: (n, form) => [
     {
-      title: ["PROGRESS TOWARD", "GOAL"],
-      caption: SECTION_LABELS.progress.caption,
-      minLines: 2,
-      tokens: progressTokens,
-    },
-    {
-      title: ["BEHAVIOR"],
-      caption: SECTION_LABELS.behavior.caption,
       minLines: 4,
       tokens: [
-        ...rows(behaviorOpts, BEHAVIOR_LABELS, n.behavior.selected, [6]),
-        ...other("Other:", n.behavior.selected.includes("other"), n.behavior.other_text),
+        ...rows(form, "behaviors", n.behavior.selected, [6]),
+        ...otherCheck(form, "behaviors", n.behavior.selected, n.behavior.other_text),
         { k: "br" },
         { k: "text", s: "Before (trigger):" },
         { k: "fill", s: n.behavior.trigger, min: 150 },
@@ -468,13 +437,30 @@ function buildSections(n: SessionNote): Section[] {
         { k: "fill", s: n.behavior.what_helped, min: 130 },
         { k: "br" },
         { k: "text", s: "Length:" },
-        ...checks(BEHAVIOR_LENGTHS, BEHAVIOR_LENGTH_LABELS, n.behavior.length ? [n.behavior.length] : []),
+        ...checks(form, "behavior_lengths", [n.behavior.length]),
         { k: "text", s: "  Intensity:" },
-        ...checks(INTENSITIES, INTENSITY_LABELS, n.behavior.intensity ? [n.behavior.intensity] : []),
+        ...checks(form, "intensities", [n.behavior.intensity]),
       ],
     },
-    ...collaborationSections(n),
-  ];
+  ],
+  collaboration_log: collaborationBoxes,
+};
+
+const TITLE_SIZE = 7.7;
+const CAPTION_SIZE = 5.6;
+const LABEL_W = LABEL_R - 26.5 - 2;
+
+function buildSections(n: SessionNote, form: NoteForm, f: Fonts): Section[] {
+  return NOTE_SECTION_IDS.flatMap((id) => {
+    if (id === "child_performance_narrative" || id === "plan_for_next_session" || !showsSection(form, id, n)) return [];
+    const { title, caption } = form.sections[id];
+    return TABLE[id](n, form).map((box): Section => ({
+      title: [...wrapText(f.bold, title, TITLE_SIZE, LABEL_W), ...(box.titleLine ? [box.titleLine] : [])],
+      caption: caption ? wrapText(f.ital, caption, CAPTION_SIZE, LABEL_W) : [],
+      tokens: box.tokens,
+      minLines: box.minLines,
+    }));
+  });
 }
 
 const fmtDateTz = (d: Date, timeZone: string) =>
@@ -498,7 +484,8 @@ export async function renderSessionNotePdf(input: NotePdfInput): Promise<Uint8Ar
   const staff = org.staffTerm || DEFAULT_TERMS.staffTerm;
   const STAFF = staff.toUpperCase();
   const idLabel = org.childIdLabel || DEFAULT_TERMS.childIdLabel;
-  const noteName = `${staff} Session Note`;
+  const form = input.form ?? standardNoteForm(staff);
+  const noteName = form.title || `${staff} Session Note`;
   const orgNoteName = [org.name, noteName].filter(Boolean).join(" - ");
   const sigImage = input.signature ? await doc.embedPng(input.signature.png) : null;
   const note = normalizeSessionNote(input.note);
@@ -530,8 +517,8 @@ export async function renderSessionNotePdf(input: NotePdfInput): Promise<Uint8Ar
   }
   const tFit = fitText(f.bold, title, 15.5, 440);
   c.text(tFit.text, R - w(f.bold, tFit.text, tFit.size), 45.5, f.bold, tFit.size, brand);
-  const sub = [org.address, "One note for every direct session"].filter(Boolean).join("  |  ");
-  c.text(sub, R - w(f.reg, sub, 7.6), 56, f.reg, 7.6, GREY);
+  const sub = fitText(f.reg, [org.address, form.subtitle].filter(Boolean).join("  |  "), 7.6, 470, 5.5);
+  c.text(sub.text, R - w(f.reg, sub.text, sub.size), 56, f.reg, sub.size, GREY);
   if (input.version > 1) {
     const am = `Amended note (version ${input.version})${input.amendmentOf ? ` – replaces the note signed ${fmtDateTz(input.amendmentOf.signedAt, tz)}` : ""}`;
     c.text(am, R - w(f.bold, am, 7), 64, f.bold, 7, rgb(0.6, 0.35, 0));
@@ -641,7 +628,7 @@ export async function renderSessionNotePdf(input: NotePdfInput): Promise<Uint8Ar
 
   // ----- Sections table -----
   let top = 172.5;
-  const sections = buildSections(note);
+  const sections = buildSections(note, form, f);
   const drawSection = (s: Section) => {
     const lay = layoutTokens(f, s.tokens, CX, CR);
     // A section longer than a page (many long goals in a collaboration) is split over several boxes.
@@ -651,7 +638,8 @@ export async function renderSessionNotePdf(input: NotePdfInput): Promise<Uint8Ar
     }
   };
   const drawSectionBox = (s: Section, placed: Placed[], lines: number) => {
-    const h = 13.9 + (lines - 1) * LINE;
+    const blockH = s.title.length * 9.2 + s.caption.length * 7.2;
+    const h = Math.max(13.9 + (lines - 1) * LINE, blockH + 1);
     if (top + h > BOTTOM_LIMIT) {
       c = continuationPage();
       top = c === pages[0] ? top : 84;
@@ -660,13 +648,12 @@ export async function renderSessionNotePdf(input: NotePdfInput): Promise<Uint8Ar
     c.rect(L, top, R - L, h, { border: BORDER });
     c.vline(LABEL_R, top, top + h);
     // label block, vertically centred
-    const blockH = s.title.length * 9.2 + (s.caption ? 7.2 : 0);
     let lb = top + (h - blockH) / 2 + 7.2;
     for (const t of s.title) {
-      c.text(t, 26.5, lb, f.bold, 7.7, brand);
+      c.text(t, 26.5, lb, f.bold, TITLE_SIZE, brand);
       lb += 9.2;
     }
-    if (s.caption) c.text(s.caption, 26.5, lb - 1.6, f.ital, 5.6, GREY);
+    s.caption.forEach((t, i) => c.text(t, 26.5, lb - 1.6 + i * 7.2, f.ital, CAPTION_SIZE, GREY));
     for (const p of placed) p.draw(c, top + 9.3 + p.line * LINE);
     top += h;
   };
@@ -704,7 +691,11 @@ export async function renderSessionNotePdf(input: NotePdfInput): Promise<Uint8Ar
       c.rect(L, top, R - L, h, { border: BORDER });
       const t = first ? titleText : `${titleText} (continued)`;
       c.text(t, 27, top + 9.2, f.bold, 8.6, brand);
-      if (first && caption) c.text(caption, 27 + w(f.bold, t, 8.6) + 5, top + 9.2, f.ital, 5.8, GREY);
+      if (first && caption) {
+        const x = 27 + w(f.bold, t, 8.6) + 5;
+        const cap = fitText(f.ital, caption, 5.8, R - 4 - x, 4.5);
+        c.text(cap.text, x, top + 9.2, f.ital, cap.size, GREY);
+      }
       chunk.forEach((ln, i) => {
         const b = top + 25.5 + i * 18;
         c.text(ln, 29, b, f.reg, 9, FILL);
@@ -722,14 +713,18 @@ export async function renderSessionNotePdf(input: NotePdfInput): Promise<Uint8Ar
     }
   };
 
-  ruledBox(SECTION_LABELS.child_performance_narrative.title, SECTION_LABELS.child_performance_narrative.caption, note.child_performance_narrative, 5, 4);
-  ruledBox(SECTION_LABELS.plan_for_next_session.title, SECTION_LABELS.plan_for_next_session.caption, note.plan_for_next_session, 2, 3);
+  const ruledSection = (id: "child_performance_narrative" | "plan_for_next_session", minLines: number, gapBefore: number) => {
+    if (showsSection(form, id, note)) ruledBox(form.sections[id].title, form.sections[id].caption, note[id], minLines, gapBefore);
+  };
+  ruledSection("child_performance_narrative", 5, 4);
+  ruledSection("plan_for_next_session", 2, 3);
   const narrative = input.narrative?.trim();
   if (narrative) ruledBox("SESSION NARRATIVE", `Built from this note's answers and approved by the ${staff}.`, narrative, 2, 3);
 
   // ----- Signature block + footer (kept together) -----
   const SIG_H = 40;
-  if (top + 5 + SIG_H + 18 > BOTTOM_LIMIT) {
+  const footer = wrapText(f.ital, [form.certification, form.footer].filter(Boolean).join(" "), 5.8, R - 29);
+  if (top + 5 + SIG_H + Math.max(18, 4 + footer.length * 6.9) > BOTTOM_LIMIT) {
     c = continuationPage();
     top = 70;
   }
@@ -758,9 +753,7 @@ export async function renderSessionNotePdf(input: NotePdfInput): Promise<Uint8Ar
     c.text(timeSigned, 451.2, top + 33, f.ital, 7, GREY);
   }
   top += SIG_H;
-  const footer =
-    "I certify that I provided this session as recorded. Keep the original note in the child's file. Each note should name one IEP goal, the activity, the support you gave, and how the child did. The weekly DOE SEIT Service Form is separate and still needs its required signatures.";
-  wrapText(f.ital, footer, 5.8, R - 29).forEach((ln, i) => c.text(ln, 28.9, top + 8 + i * 6.9, f.ital, 5.8, GREY));
+  footer.forEach((ln, i) => c.text(ln, 28.9, top + 8 + i * 6.9, f.ital, 5.8, GREY));
 
   // ----- Page numbers -----
   if (pages.length > 1) {

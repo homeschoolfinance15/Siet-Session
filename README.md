@@ -35,7 +35,7 @@ forms in **Settings**. Nothing about a particular organization is in the code.
 | Sessions: date, start and end time, site → **Draft** → **Signed** (locked) | See every teacher, child and session, with filters |
 | **First attend form** for each child: the date of the first session. By default (Settings can make it a reminder only, rename it, or turn it off) a teacher can't start session notes for a child until it's submitted. Children who already have sessions aren't blocked; the teacher sees a reminder, with the earliest session date filled in | Submit or correct the first attend form for any child |
 | Describe the session by **typing** or **voice** (multiple clips, pause, re-record, playback). Voice is only transcribed, and the transcript stays editable | Reassign a child to another teacher |
-| **AI fill** turns the description into the form. AI-filled fields stay highlighted until the teacher confirms or edits them, a checklist shows missing items, and teacher edits are never silently overwritten | Settings, in four tabs. **Organization:** name, address, app name, email sender name, terms, time zone, logo, color. **Invoice**, **Forms:** see below. **AI and recordings:** Gemini API key (encrypted, only the last 4 characters shown), model picker, Test connection, audio retention |
+| **AI fill** turns the description into the form. AI-filled fields stay highlighted until the teacher confirms or edits them, a checklist shows missing items, and teacher edits are never silently overwritten | Settings, in five tabs. **Organization:** name, address, app name, email sender name, terms, time zone, logo, color. **Session note:** wording, sections, choices, what must be filled in before signing, and what the teacher certifies, with a preview. **Invoice**, **Forms:** see below. **AI and recordings:** Gemini API key (encrypted, only the last 4 characters shown), model picker, Test connection, audio retention |
 | The form can always be filled in by hand, with no AI needed | Audit log viewer |
 | **Collaboration log** in the session note: one entry per conversation, with who (parent, teacher, other school personnel, or a related services provider and which kind), the goal or goals discussed (at least one), and a short description. Notes signed before the log keep their original collaboration section | |
 | **Session narrative** card (top of the session page): **Build narrative** writes it from the form's answers with fixed rules (no AI); the teacher edits and approves it. Printed as the last section of the PDF (above the signature) when the note is signed; edit, rebuild or delete it while the note is a draft, and through Amend after signing | Add children for any teacher; edit details, goals and documents; delete children, drafts and signed notes (type `DELETE`) |
@@ -152,7 +152,7 @@ Under Settings → Environment Variables, add the variables below. Use different
 
 1. Deploy. The build applies migrations.
 2. Sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`, then change the password under **Profile**.
-3. **Admin → Settings → Organization**: enter the name, address, terms and time zone, and upload a logo. Then add your forms under **Forms**, and choose or upload an invoice under **Invoice**.
+3. **Admin → Settings → Organization**: enter the name, address, terms and time zone, and upload a logo. Check the wording, choices and signing rules under **Session note**. Then add your forms under **Forms**, and choose or upload an invoice under **Invoice**.
 4. **Admin → Settings → AI and recordings**:
    1. Paste the Gemini API key from Google AI Studio. It's validated, encrypted and stored, and only the last 4 characters are ever shown again.
    2. Pick a model; a Flash model is pre-selected.
@@ -227,7 +227,8 @@ What's covered:
 
 - **Unit:**
   - schema validation and coercion
-  - signing rules (blocking errors and soft warnings)
+  - signing rules (blocking errors and soft warnings), standard and changed in Settings
+  - the organization's session note form: storage, choices, AI schema and narrative
   - AI merge (teacher edits are never overwritten)
   - redaction of child identifiers, including in goal text
   - the Gemini `responseSchema` stays in sync with the Zod schema
@@ -274,6 +275,12 @@ The download name is `{LastName}_{FirstName}_SEIT_Note_{YYYY-MM-DD}_{HHmm}.pdf`,
 **Deleting.** A session can be deleted by its teacher or an admin; a signed note needs `DELETE` typed to confirm, and a note with a newer amendment can't be deleted until the amendment is. Every deletion is in the audit log. Amendments keep the original, marked "Superseded".
 
 **Organization settings.** One row in `AppSettings` holds them. `lib/org.ts` reads it once per request, and `OrgProvider` hands browser components the few values they need. The logo is kept in the database and served from `/branding/*`, which also draws the phone icons. Settings apply to new notes and forms; a signed note keeps the PDF it was signed with. When this version is installed over an older one, the migration carries over the settings and signed forms that used to be fixed in the code.
+
+**Session note settings.** `lib/schema/note-form.ts` holds the standard form and everything an organization can change: section names, instructions and visibility, 13 lists of choices, 15 signing rules, and the title, certification and reminder that are printed. Only the differences are stored (`AppSettings.noteForm`).
+- The editor, the signing check, the narrative, the AI (its response schema and the names of the choices) and the PDF all read the same form.
+- Choices are stored by key, so renaming one also updates open drafts. A removed choice or a hidden section stays on drafts that already use it.
+- Signing saves the form with the note (`Session.noteForm`), so a signed note keeps the wording it was signed with. Notes signed before this was a setting use the standard form.
+- Fixed: the session details at the top (times, type, format, make-up, shortened), the goal section, and the labels inside a section.
 
 **Invoice.** Built on request from current signed notes (drafts and superseded versions are left out) and not stored. The organization chooses one of:
 - **The built-in SEIT Service Form**, ten sessions per page. The provider printed on it is the organization name; the preschool code comes from Settings → Invoice and prints as a blank line until it's set. The IEP's group size and language aren't stored in the app, so those header lines are left blank.

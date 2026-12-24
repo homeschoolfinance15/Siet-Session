@@ -4,7 +4,8 @@ import { db } from "@/lib/db";
 import { decryptSecret } from "@/lib/crypto";
 import { coerceSessionNote, normalizeSessionNote, sessionNoteSchema, type SessionNote } from "@/lib/schema/sessionNote";
 import { isFilled, getIn, noteLeafPaths } from "@/lib/schema/paths";
-import { sessionNoteResponseSchema } from "./responseSchema";
+import { sectionOfField, standardNoteForm, type NoteForm } from "@/lib/schema/note-form";
+import { completeAiNote, dropUnknownChoices, sessionNoteResponseSchema } from "./responseSchema";
 import { PARSE_SYSTEM_INSTRUCTION, TRANSCRIBE_INSTRUCTION, buildParseUserPrompt, buildRetryPrompt, type ParseContext } from "./prompts";
 import { mockParse, mockTranscribe, mockEnabled } from "./mock";
 
@@ -127,9 +128,13 @@ export type ParseResult = {
   attempts: number;
 };
 
-/** Clean up AI output so it can't reference goals that aren't the child's, and compute highlight paths. */
-export function postProcessAiNote(note: SessionNote, goalIds: string[]): { note: SessionNote; aiFilled: string[] } {
-  const n = normalizeSessionNote(note);
+/** Clean up AI output so it only has the child's goals and the organization's choices, and compute highlight paths. */
+export function postProcessAiNote(note: SessionNote, goalIds: string[], form: NoteForm = standardNoteForm()): { note: SessionNote; aiFilled: string[] } {
+  const n = normalizeSessionNote(dropUnknownChoices(note, form).note);
+  n.ai_meta.missing_fields = n.ai_meta.missing_fields.filter((p) => {
+    const section = sectionOfField(p.replace(/\[(\d+)\]/g, ".$1"));
+    return !section || !form.sections[section].hidden;
+  });
   n.goals_addressed = n.goals_addressed
     .map((g) => ({ ...g, child_goal_id: g.child_goal_id && goalIds.includes(g.child_goal_id) ? g.child_goal_id : null }))
     .slice(0, 3);
@@ -144,18 +149,18 @@ export function postProcessAiNote(note: SessionNote, goalIds: string[]): { note:
   return { note: n, aiFilled };
 }
 
-export async function parseSessionDescription(ctx: ParseContext, description: string): Promise<ParseResult> {
+export async function parseSessionDescription(ctx: ParseContext, description: string, form: NoteForm): Promise<ParseResult> {
   const { apiKey, model } = await getAiConfig();
   const goalIds = ctx.goals.map((g) => g.id);
 
   if (mockEnabled()) {
     const raw = mockParse(ctx, description);
-    const parsed = sessionNoteSchema.parse(raw);
-    return { ...postProcessAiNote(parsed, goalIds), raw, model, attempts: 1 };
+    const parsed = sessionNoteSchema.parse(completeAiNote(raw, form));
+    return { ...postProcessAiNote(parsed, goalIds, form), raw, model, attempts: 1 };
   }
 
   const ai = client(apiKey);
-  const userPrompt = buildParseUserPrompt(ctx, description);
+  const userPrompt = buildParseUserPrompt(ctx, description, form);
   const contents: { role: "user" | "model"; parts: { text: string }[] }[] = [{ role: "user", parts: [{ text: userPrompt }] }];
   let lastRaw: unknown = null;
 
@@ -168,7 +173,7 @@ export async function parseSessionDescription(ctx: ParseContext, description: st
         config: {
           systemInstruction: PARSE_SYSTEM_INSTRUCTION,
           responseMimeType: "application/json",
-          responseSchema: sessionNoteResponseSchema(),
+          responseSchema: sessionNoteResponseSchema(form),
           temperature: 0.1,
           abortSignal: AbortSignal.timeout(90_000),
         },
@@ -186,12 +191,11 @@ export async function parseSessionDescription(ctx: ParseContext, description: st
     }
     lastRaw = json ?? text ?? null;
     if (json) {
-      const v = sessionNoteSchema.safeParse(json);
-      if (v.success) return { ...postProcessAiNote(v.data, goalIds), raw: json, model, attempts: attempt };
-      issues = v.error.issues
-        .slice(0, 20)
-        .map((i) => `- ${i.path.join(".")}: ${i.message}`)
-        .join("\n");
+      const v = sessionNoteSchema.safeParse(completeAiNote(json, form));
+      const problems = v.success ? dropUnknownChoices(v.data, form).issues : v.error.issues.map((i) => `- ${i.path.join(".")}: ${i.message}`);
+      // A choice that isn't on the form gets one retry, and is then left out.
+      if (v.success && (!problems.length || attempt === 2)) return { ...postProcessAiNote(v.data, goalIds, form), raw: json, model, attempts: attempt };
+      issues = problems.slice(0, 20).join("\n");
     }
     contents.push({ role: "model", parts: [{ text: text ?? "" }] }, { role: "user", parts: [{ text: buildRetryPrompt(text ?? "", issues) }] });
   }

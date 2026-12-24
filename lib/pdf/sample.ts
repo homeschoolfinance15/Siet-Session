@@ -1,4 +1,5 @@
 import { emptySessionNote, type SessionNote } from "@/lib/schema/sessionNote";
+import { standardNoteForm } from "@/lib/schema/note-form";
 import type { NotePdfInput } from "./sessionNotePdf";
 
 /** A fully filled, deterministic note used by the PDF snapshot test and the sample script. */
@@ -42,6 +43,11 @@ export function samplePdfInput(note: SessionNote, overrides: Partial<NotePdfInpu
     endTime: "10:00",
     mandate: { frequency: 3, minutes: 60 },
     note,
+    form: {
+      ...standardNoteForm(),
+      footer:
+        "Keep the original note in the child's file. Each note should name one IEP goal, the activity, the support you gave, and how the child did. The weekly DOE SEIT Service Form is separate and still needs its required signatures.",
+    },
     signature: null,
     version: 1,
     ...overrides,

@@ -8,20 +8,18 @@ import { NativeSelect } from "@/components/ui/select";
 import { FieldShell, FormSection } from "@/components/form/controls";
 import {
   COLLAB_LOG_MAX,
-  COLLAB_LOG_WITH,
-  RELATED_PROVIDERS,
   emptyCollabEntry,
   type CollabEntry,
   type CollabGoal,
   type SessionNote,
 } from "@/lib/schema/sessionNote";
 import {
-  COLLAB_LOG_WITH_LABELS,
   COLLAB_TOPIC_LABELS,
   COLLAB_WITH_LABELS,
-  RELATED_PROVIDER_LABELS,
   SECTION_LABELS,
 } from "@/lib/schema/labels";
+import { shownChoices } from "@/lib/schema/note-form";
+import { useNoteForm } from "@/components/note-form-provider";
 
 const sameGoal = (a: CollabGoal, b: CollabGoal) =>
   (a.child_goal_id != null && a.child_goal_id === b.child_goal_id) || a.goal_text.trim() === b.goal_text.trim();
@@ -43,6 +41,7 @@ export function CollaborationLogSection({
   ai,
   onConfirmAi,
   err,
+  warn,
   disabled,
 }: {
   entries: CollabEntry[];
@@ -51,11 +50,13 @@ export function CollaborationLogSection({
   ai: boolean;
   onConfirmAi: () => void;
   err: (path: string) => string | undefined;
+  warn: (path: string) => string | undefined;
   disabled: boolean;
 }) {
+  const { title, caption } = useNoteForm().sections.collaboration_log;
   return (
-    <FormSection id="sec-collab" title={SECTION_LABELS.collaboration_log.title} caption={SECTION_LABELS.collaboration_log.caption}>
-      <FieldShell anchor="field-collaboration_log" ai={ai} onConfirmAi={onConfirmAi} className="gap-4">
+    <FormSection id="sec-collab" title={title} caption={caption}>
+      <FieldShell anchor="field-collaboration_log" ai={ai} onConfirmAi={onConfirmAi} error={err("collaboration_log")} warning={warn("collaboration_log")} className="gap-4">
         {entries.length === 0 && (
           <p className="text-sm text-muted-foreground">
             {disabled ? "No entries for this session." : "Did you talk with anyone about this child? Add an entry for each conversation."}
@@ -71,6 +72,7 @@ export function CollaborationLogSection({
             onChange={onChange}
             onRemove={() => onChange("collaboration_log", entries.filter((_, j) => j !== i))}
             err={err}
+            warn={warn}
             disabled={disabled}
           />
         ))}
@@ -92,6 +94,7 @@ function Entry({
   onChange,
   onRemove,
   err,
+  warn,
   disabled,
 }: {
   index: number;
@@ -101,8 +104,10 @@ function Entry({
   onChange: (path: string, value: unknown) => void;
   onRemove: () => void;
   err: (path: string) => string | undefined;
+  warn: (path: string) => string | undefined;
   disabled: boolean;
 }) {
+  const form = useNoteForm();
   const path = `collaboration_log.${index}`;
   const anchor = `field-collaboration_log-${index}`;
   const id = `collab_${index}`;
@@ -125,14 +130,14 @@ function Entry({
           value={entry.with ?? ""}
           disabled={disabled}
           onChange={(e) => {
-            const who = (e.target.value || null) as CollabEntry["with"];
+            const who = e.target.value || null;
             onChange(path, { ...entry, with: who, provider_type: who === "related_provider" ? entry.provider_type : null });
           }}
         >
           <option value="">Choose…</option>
-          {COLLAB_LOG_WITH.map((o) => (
-            <option key={o} value={o}>
-              {COLLAB_LOG_WITH_LABELS[o]}
+          {shownChoices(form, "collab_with", [entry.with]).map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
             </option>
           ))}
         </NativeSelect>
@@ -141,9 +146,9 @@ function Entry({
         <FieldShell anchor={`${anchor}-provider_type`} label="Which related services provider?" labelFor={`${id}_provider`} error={err(`${path}.provider_type`)}>
           <NativeSelect id={`${id}_provider`} value={entry.provider_type ?? ""} disabled={disabled} onChange={(e) => onChange(`${path}.provider_type`, e.target.value || null)}>
             <option value="">Choose…</option>
-            {RELATED_PROVIDERS.map((o) => (
-              <option key={o} value={o}>
-                {RELATED_PROVIDER_LABELS[o]}
+            {shownChoices(form, "related_providers", [entry.provider_type]).map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
               </option>
             ))}
           </NativeSelect>
@@ -155,6 +160,7 @@ function Entry({
         caption={disabled ? undefined : "choose one or more"}
         labelFor={!disabled && remaining.length ? `${id}_goals` : undefined}
         error={err(`${path}.goals`)}
+        warning={warn(`${path}.goals`)}
       >
         {entry.goals.length > 0 && (
           <ul className="flex flex-col gap-2">

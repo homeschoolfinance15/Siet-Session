@@ -35,6 +35,7 @@ export async function loadNotePdfInput(sessionId: string, signature: NotePdfInpu
     endTime: s.endTime,
     mandate: mandateForType(s.child, note.session_type),
     note,
+    form: org.noteForm,
     narrative: s.narrative?.text ?? null,
     signature,
     version: s.version,

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Type, type Schema } from "@google/genai";
-import { sessionNoteSchema } from "@/lib/schema/sessionNote";
+import { CHOICE_FIELDS, CHOICE_LIST_IDS, NOTE_SECTION_IDS, standardNoteForm, type ChoiceList, type NoteForm } from "@/lib/schema/note-form";
+import { emptySessionNote, sessionNoteSchema, type SessionNote } from "@/lib/schema/sessionNote";
 
 type JsonSchema = {
   type?: string | string[];
@@ -60,16 +61,74 @@ export function jsonSchemaToGemini(js: JsonSchema): Schema {
   return out;
 }
 
-let cached: Schema | null = null;
+const visibleValues = (form: NoteForm, list: ChoiceList) => form.choices[list].filter((c) => !c.hidden).map((c) => c.value);
 
-/** Gemini responseSchema generated from the Zod session-note schema (single source of truth). */
-export function sessionNoteResponseSchema(): Schema {
-  if (!cached) {
-    const js = z.toJSONSchema(sessionNoteSchema.omit({ collaboration: true }), { target: "draft-2020-12" }) as JsonSchema;
-    cached = jsonSchemaToGemini(js);
-    // The paper form expects at least one goal per note.
-    const ga = cached.properties!.goals_addressed!;
-    ga.minItems = "1";
+/**
+ * Gemini responseSchema generated from the Zod session-note schema (single source of truth), with the
+ * organization's own choices. Hidden sections are left out, so the AI never fills them.
+ */
+export function sessionNoteResponseSchema(form: NoteForm = standardNoteForm()): Schema {
+  const js = z.toJSONSchema(sessionNoteSchema.omit({ collaboration: true }), { target: "draft-2020-12" }) as JsonSchema;
+  const schema = jsonSchemaToGemini(js);
+  // The paper form expects at least one goal per note.
+  schema.properties!.goals_addressed!.minItems = "1";
+
+  for (const list of CHOICE_LIST_IDS) {
+    let at = schema;
+    for (const key of CHOICE_FIELDS[list].split(".")) at = key === "*" ? at.items! : at.properties![key]!;
+    (at.type === Type.ARRAY ? at.items! : at).enum = visibleValues(form, list);
   }
-  return cached;
+  const drop = (s: Schema, key: string) => {
+    delete s.properties![key];
+    s.required = s.required?.filter((k) => k !== key);
+    s.propertyOrdering = s.propertyOrdering?.filter((k) => k !== key);
+  };
+  for (const id of NOTE_SECTION_IDS) {
+    if (!form.sections[id].hidden) continue;
+    if (id === "progress") {
+      drop(schema, "progress_after_break");
+      drop(schema.properties!.goals_addressed!.items!, "progress");
+    } else drop(schema, id);
+  }
+  return schema;
+}
+
+/** Puts back, empty, the fields the AI isn't asked for because their section is hidden. */
+export function completeAiNote(json: unknown, form: NoteForm): unknown {
+  if (!json || typeof json !== "object" || Array.isArray(json)) return json;
+  const out: Record<string, unknown> = { ...json };
+  const empty = emptySessionNote();
+  for (const id of NOTE_SECTION_IDS) {
+    if (!form.sections[id].hidden) continue;
+    if (id === "progress") {
+      out.progress_after_break = null;
+      if (Array.isArray(out.goals_addressed)) out.goals_addressed = out.goals_addressed.map((g) => (g && typeof g === "object" ? { ...g, progress: null } : g));
+    } else out[id] = (empty as Record<string, unknown>)[id];
+  }
+  return out;
+}
+
+/** Removes choices the organization doesn't offer. Returns the note and what was removed, as messages for a retry. */
+export function dropUnknownChoices(note: SessionNote, form: NoteForm): { note: SessionNote; issues: string[] } {
+  const out = structuredClone(note);
+  const issues: string[] = [];
+  for (const list of CHOICE_LIST_IDS) {
+    const allowed = visibleValues(form, list);
+    const visit = (at: Record<string, unknown>, keys: string[], path: string) => {
+      const [key, ...rest] = keys as [string, ...string[]];
+      const here = path ? `${path}.${key}` : key;
+      const value = at[key];
+      if (rest[0] === "*") {
+        (value as Record<string, unknown>[]).forEach((item, i) => visit(item, rest.slice(1), `${here}.${i}`));
+      } else if (rest.length) visit(value as Record<string, unknown>, rest, here);
+      else {
+        const bad = (Array.isArray(value) ? value : value == null ? [] : [value]).filter((v) => !allowed.includes(v as string));
+        if (!bad.length) return;
+        issues.push(`- ${here}: ${bad.map((v) => JSON.stringify(v)).join(", ")} not allowed. Use only: ${allowed.join(", ")}`);
+        at[key] = Array.isArray(value) ? value.filter((v) => allowed.includes(v)) : null;
+      }
+    };
+    visit(out as unknown as Record<string, unknown>, CHOICE_FIELDS[list].split("."), "");
+  }
+  return { note: out, issues };
 }
