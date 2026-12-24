@@ -164,7 +164,7 @@ export function OrgSettings({ orgName, orgAddress }: { orgName: string; orgAddre
     <Card>
       <CardHeader>
         <CardTitle>Organization</CardTitle>
-        <CardDescription>Printed in the header of every session-note PDF.</CardDescription>
+        <CardDescription>Printed in the header of every session-note PDF. The name is also the provider on the SEIT Service Form.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <Field id="orgName" label="Name">

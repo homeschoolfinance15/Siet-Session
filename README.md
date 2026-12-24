@@ -40,6 +40,7 @@ shared. Admins approve teachers and oversee everything.
 | Upload their own signed SEIT Responsibilities Form (dashboard reminder until it's there, then under Profile). It never blocks other work | See, add or remove any teacher's signed responsibilities form; the Teachers list marks who hasn't uploaded one |
 | Download, share the file through the phone's share sheet, or create a private link that expires and can be revoked | |
 | Amend a signed note: a new version that supersedes the original once it's signed | |
+| **Invoice (SEIT Service Form)** on the child's Sessions tab: choose a month or a week and print the DOE form filled in from the signed sessions, ten per form, with signature lines left blank to sign by hand | The same for any child, with separate forms per teacher |
 
 ---
 
@@ -267,6 +268,8 @@ The download name is `{LastName}_{FirstName}_SEIT_Note_{YYYY-MM-DD}_{HHmm}.pdf`,
 
 **Deleting.** A session can be deleted by its teacher or an admin; a signed note needs `DELETE` typed to confirm, and a note with a newer amendment can't be deleted until the amendment is. Every deletion is in the audit log. Amendments keep the original, marked "Superseded".
 
+**SEIT Service Form.** Built on request from current signed notes (drafts and superseded versions are left out) and not stored. The provider printed on it is the organization name in Settings; the NYC Preschool Code is a constant in `lib/service-form.ts` and prints as a blank line until it is set. The IEP's group size and language aren't stored in the app, so those header lines are left blank.
+
 **Audit log.** The log covers:
 - logins and failed logins
 - signups and approvals
@@ -275,6 +278,7 @@ The download name is `{LastName}_{FirstName}_SEIT_Note_{YYYY-MM-DD}_{HHmm}.pdf`,
 - signed responsibilities forms (upload, view, download, delete)
 - session creation, AI parsing and transcription, signing, amendments, PDF views and downloads
 - share link creation, revocation and access
+- service forms opened for printing
 - settings changes
 - exports
 - cron runs
