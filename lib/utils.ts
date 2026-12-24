@@ -70,9 +70,32 @@ export function formatDateTime(d: Date | string, timeZone = "America/New_York"):
   }).format(typeof d === "string" ? new Date(d) : d);
 }
 
-export function mandateLabel(freq: number | null | undefined, minutes: number | null | undefined): string {
-  if (!freq && !minutes) return "";
-  return `${freq ?? "__"} x ${minutes ?? "__"} min / wk`;
+/** A child's IEP mandate as stored: direct, plus indirect when they have it. */
+export type Mandate = {
+  mandateFrequency: number | null;
+  mandateMinutes: number | null;
+  indirectFrequency: number | null;
+  indirectMinutes: number | null;
+};
+
+export function mandateLabel(m: Mandate): string {
+  const part = (freq: number | null, minutes: number | null) => (freq || minutes ? `${freq ?? "__"} x ${minutes ?? "__"} min / wk` : "");
+  const direct = part(m.mandateFrequency, m.mandateMinutes);
+  const indirect = part(m.indirectFrequency, m.indirectMinutes);
+  if (!indirect) return direct;
+  return [direct && `Direct ${direct}`, `Indirect ${indirect}`].filter(Boolean).join(" · ");
+}
+
+/** The mandate a session counts against. Indirect sessions fall back to the main mandate if the child has no indirect one. */
+export function mandateForType(m: Mandate, type: "direct" | "indirect" | null): { frequency: number | null; minutes: number | null } {
+  if (type === "indirect" && m.indirectFrequency) return { frequency: m.indirectFrequency, minutes: m.indirectMinutes };
+  return { frequency: m.mandateFrequency, minutes: m.mandateMinutes };
+}
+
+/** 7.5 -> "7.5 hours", 1 -> "1 hour" (at most 2 decimals) */
+export function formatHours(hours: number): string {
+  const h = Math.round(hours * 100) / 100;
+  return `${h} hour${h === 1 ? "" : "s"}`;
 }
 
 export function fullName(c: { firstName: string; lastName: string }) {

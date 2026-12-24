@@ -100,7 +100,7 @@ export default async function AdminChildrenPage({ searchParams }: { searchParams
                   {(nycCounts.get(c.nycId) ?? 0) > 1 && <Badge variant="draft">Duplicate NYC ID</Badge>}
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  NYC ID {c.nycId} · DOB {formatDateUS(c.dob)} · {c.site || "No site"} · {mandateLabel(c.mandateFrequency, c.mandateMinutes)}
+                  NYC ID {c.nycId} · DOB {formatDateUS(c.dob)} · {c.site || "No site"} · {mandateLabel(c)}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   Teacher: {c.teacher.name} · {c._count.sessions} signed note{c._count.sessions === 1 ? "" : "s"}

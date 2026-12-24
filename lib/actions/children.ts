@@ -17,7 +17,7 @@ import {
   DOCUMENT_MAX_BYTES,
 } from "@/lib/storage";
 
-const CHILD_KEYS = ["firstName", "lastName", "nycId", "dob", "site", "mandateFrequency", "mandateMinutes", "notes"];
+const CHILD_KEYS = ["firstName", "lastName", "nycId", "dob", "site", "mandateFrequency", "mandateMinutes", "indirectFrequency", "indirectMinutes", "notes"];
 
 async function duplicateNycIdWarning(nycId: string, excludeId?: string) {
   const dup = await db.child.count({
