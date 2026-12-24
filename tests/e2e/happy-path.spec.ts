@@ -58,6 +58,12 @@ test("teacher signs a note end to end; admin sees it", async ({ browser, page })
 
   // 4. New session → describe → AI fills the form
   await page.goto(page.url().replace(/\?.*/, "?tab=sessions"));
+  // The first attend form comes first: no notes until it's submitted
+  await expect(page.getByText("First attend form", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "New session" })).toHaveCount(0);
+  await page.getByLabel("Date of first session").fill("2026-11-02");
+  await page.getByRole("button", { name: "Submit first attend form" }).click();
+  await expect(page.getByText("First attend: 11/02/2026")).toBeVisible();
   await page.getByRole("button", { name: "New session" }).click();
   await page.locator("#startTime").fill("10:00");
   await page.locator("#endTime").fill("10:30");

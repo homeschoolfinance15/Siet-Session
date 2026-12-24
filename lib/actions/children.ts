@@ -7,8 +7,8 @@ import { db } from "@/lib/db";
 import { requireApproved } from "@/lib/auth/dal";
 import { audit } from "@/lib/audit";
 import { findChildForUser } from "@/lib/authz";
-import { fromISODate } from "@/lib/utils";
-import { childSchema, documentCategorySchema, goalSchema } from "@/lib/validation/child";
+import { fromISODate, toISODate } from "@/lib/utils";
+import { childSchema, documentCategorySchema, firstAttendSchema, goalSchema } from "@/lib/validation/child";
 import { formToObject, type FormState } from "@/lib/validation/auth";
 import {
   storage,
@@ -106,6 +106,35 @@ export async function setChildArchivedAction(childId: string, archived: boolean)
   revalidatePath("/children");
   revalidatePath(`/children/${child.id}`);
   return { ok: true };
+}
+
+// ---------- First attend form ----------
+
+/** Submits the child's first attend form, or corrects the date on one already submitted. */
+export async function saveFirstAttendAction(childId: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireApproved();
+  const child = await findChildForUser(user, childId);
+  if (!child) return { error: "Child not found" };
+  const values = formToObject(fd, ["firstSessionDate"]);
+  const parsed = firstAttendSchema.safeParse(values);
+  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
+  const date = parsed.data.firstSessionDate;
+  const before = await db.firstAttendForm.findUnique({ where: { childId: child.id } });
+  await db.firstAttendForm.upsert({
+    where: { childId: child.id },
+    create: { childId: child.id, firstSessionDate: fromISODate(date), submittedById: user.id },
+    // A correction keeps who submitted the form and when; the audit log records the change.
+    update: { firstSessionDate: fromISODate(date) },
+  });
+  await audit({
+    actorId: user.id,
+    action: before ? "child.first_attend_update" : "child.first_attend_submit",
+    targetType: "Child",
+    targetId: child.id,
+    metadata: before ? { from: toISODate(before.firstSessionDate), to: date } : { date },
+  });
+  revalidatePath(`/children/${child.id}`);
+  return { ok: true, message: before ? "First attend date saved" : "First attend form submitted" };
 }
 
 // ---------- IEP goals ----------
