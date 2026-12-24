@@ -11,15 +11,26 @@ import { uploadToStorage } from "@/lib/storage/client";
 import { STORAGE_MESSAGE, type StorageDriverName } from "@/lib/storage/types";
 import { clipsToWav } from "@/lib/audio/wav";
 import { applyConflicts, mergeAiResult, type MergeConflict } from "@/lib/ai/merge";
-import { fieldLabel } from "@/lib/schema/labels";
-import type { SessionNote } from "@/lib/schema/sessionNote";
+import { COLLAB_LOG_WITH_LABELS, RELATED_PROVIDER_LABELS, fieldLabel } from "@/lib/schema/labels";
+import type { CollabEntry, SessionNote } from "@/lib/schema/sessionNote";
 import { getIn, isFilled, noteLeafPaths } from "@/lib/schema/paths";
 import type { EditorApi } from "./session-editor";
 import { VoiceRecorder, type Clip } from "./voice-recorder";
 
 type AiFailure = { error: string; code?: string; retryable?: boolean };
 
-const show = (v: unknown) => (Array.isArray(v) ? v.join(", ") : v == null ? "—" : String(v));
+const showEntry = (e: CollabEntry) =>
+  [
+    e.with ? COLLAB_LOG_WITH_LABELS[e.with] : null,
+    e.provider_type ? RELATED_PROVIDER_LABELS[e.provider_type] : null,
+    ...e.goals.map((g) => g.goal_text),
+    e.description,
+  ]
+    .filter(Boolean)
+    .join(" – ") || "(blank entry)";
+
+const show = (c: MergeConflict, v: unknown) =>
+  c.path === "collaboration_log" ? (v as CollabEntry[]).map(showEntry).join("; ") : Array.isArray(v) ? v.join(", ") : v == null ? "—" : String(v);
 
 export function DescribePanel({
   api,
@@ -244,8 +255,8 @@ export function DescribePanel({
                     />
                     <span className="min-w-0">
                       <b>{fieldLabel(c.path)}</b>
-                      <span className="block text-muted-foreground">Yours: {show(c.current)}</span>
-                      <span className="block text-ai-fg">AI: {show(c.incoming)}</span>
+                      <span className="block text-muted-foreground">Yours: {show(c, c.current)}</span>
+                      <span className="block text-ai-fg">AI: {show(c, c.incoming)}</span>
                     </span>
                   </label>
                 </li>

@@ -35,6 +35,16 @@ describe("mergeAiResult", () => {
     expect(applied.note.support_given.degree).toBe("minimal");
   });
 
+  it("asks before replacing the teacher's collaboration log", () => {
+    const entry = { with: "parent" as const, provider_type: null, goals: [], description: "Mine" };
+    const cur = { ...emptySessionNote(), collaboration_log: [entry] };
+    const inc = { ...emptySessionNote(), collaboration_log: [{ ...entry, description: "AI" }] };
+    const r = mergeAiResult(cur, [], inc);
+    expect(r.note.collaboration_log).toEqual([entry]);
+    expect(r.conflicts.map((c) => c.path)).toEqual(["collaboration_log"]);
+    expect(mergeAiResult(emptySessionNote(), [], inc).aiFilled).toContain("collaboration_log");
+  });
+
   it("adds new multi-select options to the teacher's choices", () => {
     const cur = emptySessionNote();
     cur.strategies_used.selected = ["modeling"];

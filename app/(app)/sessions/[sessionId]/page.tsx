@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireApproved } from "@/lib/auth/dal";
 import { canEditSession, findSessionForUser } from "@/lib/authz";
-import { coerceSessionNote } from "@/lib/schema/sessionNote";
+import { coerceSessionNote, upgradeDraftNote } from "@/lib/schema/sessionNote";
 import { getIn, isFilled, noteLeafPaths } from "@/lib/schema/paths";
 import { storageDriverName } from "@/lib/storage";
 import { PageHeader } from "@/components/layout/page-header";
@@ -41,8 +41,10 @@ export default async function SessionPage({ params }: { params: Promise<{ sessio
   const narrativeBy = s.narrative?.updatedById
     ? ((await db.user.findUnique({ where: { id: s.narrative.updatedById }, select: { name: true } }))?.name ?? null)
     : null;
-  const note = coerceSessionNote(s.formData);
-  const aiFilled = Array.isArray(s.aiFilledFields) ? (s.aiFilledFields as string[]) : [];
+  const stored = coerceSessionNote(s.formData);
+  // Signed notes are shown exactly as signed; only drafts move to the current form.
+  const note = s.status === "DRAFT" ? upgradeDraftNote(stored) : stored;
+  const aiFilled = (Array.isArray(s.aiFilledFields) ? (s.aiFilledFields as string[]) : []).filter((p) => !p.startsWith("collaboration."));
 
   return (
     <>

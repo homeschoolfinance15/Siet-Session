@@ -13,8 +13,6 @@ import {
   ACTIVITY_SETTINGS,
   BEHAVIORS,
   BEHAVIOR_LENGTHS,
-  COLLAB_TOPICS,
-  COLLAB_WITH,
   ENGAGEMENT,
   FORMAT_TYPES,
   GOAL_AREAS,
@@ -26,14 +24,14 @@ import {
   STRATEGIES,
   SUPPORT_DEGREES,
   SUPPORT_TYPES,
+  coerceSessionNote,
+  upgradeDraftNote,
   type SessionNote,
 } from "@/lib/schema/sessionNote";
 import {
   ACTIVITY_LABELS,
   BEHAVIOR_LABELS,
   BEHAVIOR_LENGTH_LABELS,
-  COLLAB_TOPIC_LABELS,
-  COLLAB_WITH_LABELS,
   ENGAGEMENT_LABELS,
   FORMAT_LABELS,
   GOAL_AREA_LABELS,
@@ -50,6 +48,7 @@ import {
   fieldLabel,
 } from "@/lib/schema/labels";
 import { clearAiPaths, getIn, isFilled, setIn } from "@/lib/schema/paths";
+import { CollaborationLogSection, LegacyCollaborationSection, collabGoalOptions } from "./collaboration-log";
 import { validateForSigning, type SigningCheck } from "@/lib/validation/signing";
 import { cn, durationMinutes } from "@/lib/utils";
 import { registerDraftFlush } from "@/lib/draft-flush";
@@ -139,8 +138,8 @@ export function SessionEditor({
       if (b.ts > new Date(serverUpdatedAt).getTime()) {
         // Restoring from localStorage (an external store) after hydration is intentional.
         // eslint-disable-next-line react-hooks/set-state-in-effect
-        setNote(b.note);
-        setAiFilled(b.aiFilled ?? []);
+        setNote(upgradeDraftNote(coerceSessionNote(b.note)));
+        setAiFilled((b.aiFilled ?? []).filter((p) => !p.startsWith("collaboration.")));
         toast.info("Restored changes that hadn't been saved yet.");
       } else {
         localStorage.removeItem(backupKey(sessionId));
@@ -661,26 +660,19 @@ export function SessionEditor({
       </FormSection>
 
       {/* ----- Collaboration ----- */}
-      <FormSection id="sec-collab" title={SECTION_LABELS.collaboration.title} caption={SECTION_LABELS.collaboration.caption}>
-        <FieldShell anchor="field-collaboration-occurred" label="Collaboration" ai={isAi("collaboration.occurred")} onConfirmAi={() => confirmAi("collaboration.occurred")}>
-          <YesNo value={note.collaboration.occurred} onChange={(v) => update("collaboration.occurred", v)} ariaLabel="Collaboration occurred" disabled={dis} />
-        </FieldShell>
-        {note.collaboration.occurred === true && (
-          <>
-            <FieldShell anchor="field-collaboration-with" label="With" ai={isAi("collaboration.with")} onConfirmAi={() => confirmAi("collaboration.with")}>
-              <ChipMulti options={COLLAB_WITH} labels={COLLAB_WITH_LABELS} value={note.collaboration.with} onChange={(v) => update("collaboration.with", v)} ariaLabel="Collaborated with" disabled={dis} />
-            </FieldShell>
-            <FieldShell anchor="field-collaboration-topics" label="Topic" ai={isAi("collaboration.topics")} onConfirmAi={() => confirmAi("collaboration.topics")}>
-              <ChipMulti options={COLLAB_TOPICS} labels={COLLAB_TOPIC_LABELS} value={note.collaboration.topics} onChange={(v) => update("collaboration.topics", v)} ariaLabel="Collaboration topic" disabled={dis} />
-            </FieldShell>
-          </>
-        )}
-        {note.collaboration.occurred !== false && (
-          <FieldShell anchor="field-collaboration-details" label="Name / what was shared" labelFor="collab_details" ai={isAi("collaboration.details")} onConfirmAi={() => confirmAi("collaboration.details")}>
-            <Textarea id="collab_details" rows={2} value={note.collaboration.details ?? ""} onChange={(e) => update("collaboration.details", e.target.value || null)} maxLength={2000} disabled={dis} />
-          </FieldShell>
-        )}
-      </FormSection>
+      {note.collaboration ? (
+        <LegacyCollaborationSection value={note.collaboration} />
+      ) : (
+        <CollaborationLogSection
+          entries={note.collaboration_log}
+          onChange={(path, v) => update(path, v)}
+          goalOptions={collabGoalOptions(goals, note)}
+          ai={isAi("collaboration_log")}
+          onConfirmAi={() => confirmAi("collaboration_log")}
+          err={err}
+          disabled={dis}
+        />
+      )}
 
       {/* ----- Narrative + plan ----- */}
       <FormSection id="sec-narrative" title={SECTION_LABELS.child_performance_narrative.title} caption={SECTION_LABELS.child_performance_narrative.caption}>

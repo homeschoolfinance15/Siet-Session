@@ -32,10 +32,7 @@ export function noteLeafPaths(note: SessionNote): string[] {
     "behavior.what_helped",
     "behavior.length",
     "behavior.intensity",
-    "collaboration.occurred",
-    "collaboration.with",
-    "collaboration.topics",
-    "collaboration.details",
+    "collaboration_log",
     "child_performance_narrative",
     "plan_for_next_session",
   ];

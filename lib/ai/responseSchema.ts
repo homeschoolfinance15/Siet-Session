@@ -65,7 +65,7 @@ let cached: Schema | null = null;
 /** Gemini responseSchema generated from the Zod session-note schema (single source of truth). */
 export function sessionNoteResponseSchema(): Schema {
   if (!cached) {
-    const js = z.toJSONSchema(sessionNoteSchema, { target: "draft-2020-12" }) as JsonSchema;
+    const js = z.toJSONSchema(sessionNoteSchema.omit({ collaboration: true }), { target: "draft-2020-12" }) as JsonSchema;
     cached = jsonSchemaToGemini(js);
     // The paper form expects at least one goal per note.
     const ga = cached.properties!.goals_addressed!;

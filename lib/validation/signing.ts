@@ -66,6 +66,15 @@ export function validateForSigning(note: SessionNote, header: SessionHeader): Si
     errors["behavior.other_text"] = "Describe the other behavior";
   }
 
+  note.collaboration_log.forEach((e, i) => {
+    const at = `collaboration_log.${i}`;
+    const which = note.collaboration_log.length > 1 ? ` (collaboration #${i + 1})` : "";
+    if (!e.with) errors[`${at}.with`] = `Choose who you communicated with${which}`;
+    if (e.with === "related_provider" && !e.provider_type) errors[`${at}.provider_type`] = `Choose which related services provider${which}`;
+    if (e.goals.length === 0) errors[`${at}.goals`] = `Choose at least one goal you discussed${which}`;
+    if (blank(e.description)) errors[`${at}.description`] = `Describe what you discussed${which}`;
+  });
+
   if (blank(note.child_performance_narrative)) {
     errors.child_performance_narrative = "Describe the child's performance";
   }

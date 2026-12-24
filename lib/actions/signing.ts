@@ -8,7 +8,7 @@ import { requireApproved } from "@/lib/auth/dal";
 import { audit } from "@/lib/audit";
 import { canEditSession, findSessionForUser } from "@/lib/authz";
 import { sha256Hex } from "@/lib/crypto";
-import { coerceSessionNote, normalizeSessionNote } from "@/lib/schema/sessionNote";
+import { coerceSessionNote, normalizeSessionNote, upgradeDraftNote } from "@/lib/schema/sessionNote";
 import { validateForSigning } from "@/lib/validation/signing";
 import { renderSessionNotePdf } from "@/lib/pdf/sessionNotePdf";
 import { loadNotePdfInput } from "@/lib/pdf/note-file";
@@ -63,7 +63,7 @@ export async function signSessionAction(sessionId: string, input: SignInput): Pr
 
   // ---- Server-side re-validation (never trust the client) ----
   const child = await db.child.findUniqueOrThrow({ where: { id: s.childId } });
-  const note = normalizeSessionNote(coerceSessionNote(s.formData));
+  const note = normalizeSessionNote(upgradeDraftNote(coerceSessionNote(s.formData)));
   const check = validateForSigning(note, { startTime: s.startTime, endTime: s.endTime, mandateMinutes: child.mandateMinutes, indirectMinutes: child.indirectMinutes });
   if (Object.keys(check.errors).length) {
     return { ok: false, error: "Some required items are missing. Fix them and sign again.", errors: check.errors };

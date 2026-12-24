@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { validateForSigning } from "@/lib/validation/signing";
-import { emptySessionNote } from "@/lib/schema/sessionNote";
+import { emptyCollabEntry, emptySessionNote } from "@/lib/schema/sessionNote";
 import { sampleNote } from "@/lib/pdf/sample";
 
 const header = { startTime: "09:00", endTime: "10:00", mandateMinutes: 60 };
@@ -41,6 +41,23 @@ describe("validateForSigning", () => {
         "session_shortened.reason",
         "behavior.other_text",
       ]),
+    );
+  });
+
+  it("requires who, which provider, a goal and a description for each collaboration, but not a collaboration", () => {
+    const n = sampleNote();
+    n.collaboration_log = [];
+    expect(validateForSigning(n, header).errors).toEqual({});
+    n.collaboration_log = [emptyCollabEntry(), { ...emptyCollabEntry(), with: "related_provider", description: " " }];
+    expect(Object.keys(validateForSigning(n, header).errors).sort()).toEqual(
+      [
+        "collaboration_log.0.description",
+        "collaboration_log.0.goals",
+        "collaboration_log.0.with",
+        "collaboration_log.1.description",
+        "collaboration_log.1.goals",
+        "collaboration_log.1.provider_type",
+      ].sort(),
     );
   });
 

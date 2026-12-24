@@ -8,12 +8,12 @@ import {
   ACTIVITY_LABELS,
   BEHAVIOR_LABELS,
   BEHAVIOR_LENGTH_LABELS,
-  COLLAB_TOPIC_LABELS,
-  COLLAB_WITH_LABELS,
+  COLLAB_LOG_WITH_LABELS,
   GOAL_AREA_LABELS,
   INTENSITY_LABELS,
   MAKE_UP_REASON_LABELS,
   PROGRESS_AFTER_BREAK_LABELS,
+  RELATED_PROVIDER_LABELS,
   STRATEGY_LABELS,
   SUPPORT_DEGREE_LABELS,
   SUPPORT_TYPE_LABELS,
@@ -190,13 +190,20 @@ export function generateNarrative(note: SessionNote, ctx: NarrativeContext = {})
 
   // ----- Collaboration -----
   const collabPara: string[] = [];
-  if (note.collaboration.occurred) {
-    const who = note.collaboration.with.map((w) => (w === "teacher" ? "classroom teacher" : lower(COLLAB_WITH_LABELS[w])));
-    const topics = note.collaboration.topics.map((t) => lower(COLLAB_TOPIC_LABELS[t]));
-    collabPara.push(
-      sentence(`The SEIT collaborated with ${who.length ? `the ${joinList(who)}` : "the team"}${topics.length ? ` regarding ${joinList(topics)}` : ""}`),
-    );
-    if (clean(note.collaboration.details)) collabPara.push(sentence(clean(note.collaboration.details)));
+  for (const e of note.collaboration_log) {
+    const who =
+      e.with === "teacher"
+        ? "the classroom teacher"
+        : e.with === "school_personnel"
+          ? "other school personnel"
+          : e.with === "related_provider" && e.provider_type
+            ? `the ${lower(RELATED_PROVIDER_LABELS[e.provider_type])}`
+            : e.with
+              ? `the ${lower(COLLAB_LOG_WITH_LABELS[e.with])}`
+              : "the team";
+    const goals = e.goals.map((g) => `"${clean(g.goal_text).replace(/[.\s]+$/, "")}"`);
+    collabPara.push(sentence(`The SEIT collaborated with ${who}${goals.length ? ` regarding the goal${goals.length > 1 ? "s" : ""} ${joinList(goals)}` : ""}`));
+    if (clean(e.description)) collabPara.push(sentence(clean(e.description)));
   }
   paragraphs.push(collabPara);
 
@@ -219,6 +226,6 @@ export function hasNarrativeContent(note: SessionNote): boolean {
     note.child_outcome.successes != null ||
     note.child_response_engagement.selected.length > 0 ||
     note.behavior.selected.length > 0 ||
-    !!note.collaboration.occurred
+    note.collaboration_log.length > 0
   );
 }

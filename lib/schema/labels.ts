@@ -6,6 +6,7 @@ import type {
   ACTIVITY_SETTINGS,
   BEHAVIORS,
   BEHAVIOR_LENGTHS,
+  COLLAB_LOG_WITH,
   COLLAB_TOPICS,
   COLLAB_WITH,
   ENGAGEMENT,
@@ -15,6 +16,7 @@ import type {
   MAKE_UP_REASONS,
   PROGRESS,
   PROGRESS_AFTER_BREAK,
+  RELATED_PROVIDERS,
   SESSION_TYPES,
   STRATEGIES,
   SUPPORT_DEGREES,
@@ -144,6 +146,21 @@ export const BEHAVIOR_LENGTH_LABELS: LabelMap<typeof BEHAVIOR_LENGTHS> = {
 
 export const INTENSITY_LABELS: LabelMap<typeof INTENSITIES> = { low: "Low", medium: "Medium", high: "High" };
 
+export const COLLAB_LOG_WITH_LABELS: LabelMap<typeof COLLAB_LOG_WITH> = {
+  parent: "Parent",
+  teacher: "Teacher",
+  school_personnel: "Other school personnel",
+  related_provider: "Related services provider",
+};
+
+export const RELATED_PROVIDER_LABELS: LabelMap<typeof RELATED_PROVIDERS> = {
+  occupational_therapist: "Occupational therapist",
+  speech_therapist: "Speech therapist",
+  social_worker: "Social worker",
+  physical_therapist: "Physical therapist",
+};
+
+// Labels of the earlier collaboration section (see COLLAB_WITH in ./sessionNote).
 export const COLLAB_WITH_LABELS: LabelMap<typeof COLLAB_WITH> = {
   teacher: "Teacher",
   related_provider: "Related provider",
@@ -168,6 +185,7 @@ export const SECTION_LABELS = {
   child_response_engagement: { title: "CHILD RESPONSE / ENGAGEMENT", caption: "" },
   progress: { title: "PROGRESS TOWARD GOAL", caption: "check one per goal" },
   behavior: { title: "BEHAVIOR", caption: "check all that apply" },
+  collaboration_log: { title: "COLLABORATION LOG", caption: "one entry per conversation" },
   collaboration: { title: "COLLABORATION", caption: "classroom or program" },
   child_performance_narrative: {
     title: "CHILD'S PERFORMANCE / DATA",
@@ -215,10 +233,7 @@ export const FIELD_LABELS: Record<string, string> = {
   "behavior.what_helped": "Behavior – what helped",
   "behavior.length": "Behavior – length",
   "behavior.intensity": "Behavior – intensity",
-  "collaboration.occurred": "Collaboration (Yes / No)",
-  "collaboration.with": "Collaboration – with",
-  "collaboration.topics": "Collaboration – topic",
-  "collaboration.details": "Collaboration – name / what was shared",
+  collaboration_log: "Collaboration log",
   child_performance_narrative: "Child's performance / data",
   plan_for_next_session: "Plan for next session",
   endTime: "End time",
@@ -240,6 +255,8 @@ export function fieldAnchorId(path: string): string {
   if (p === "goals_addressed") return "field-goals_addressed-0";
   const g = /^goals_addressed\.(\d+)(?:\.(\w+))?/.exec(p);
   if (g) return g[2] === "progress" ? `field-goals_addressed-${g[1]}-progress` : `field-goals_addressed-${g[1]}`;
+  const c = /^collaboration_log\.(\d+)\.(\w+)/.exec(p);
+  if (c) return `field-collaboration_log-${c[1]}-${c[2]}`;
   return `field-${known.replace(/\./g, "-")}`;
 }
 
