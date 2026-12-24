@@ -28,14 +28,14 @@ shared. Admins approve teachers and oversee everything.
 | Teachers | Admins |
 | --- | --- |
 | Sign up → "Waiting for admin approval" until approved | First admin is created from `ADMIN_EMAIL` / `ADMIN_PASSWORD` |
-| Children: profile, NYC ID (duplicate warning), DOB, site, IEP mandate, IEP goals, documents (PDF/images/DOCX up to 20 MB) | Approve, reject, disable or re-enable users; promote or demote admins |
+| Children: profile, NYC ID (duplicate warning), DOB, site, IEP mandate (direct and indirect, half steps like 7.5 allowed), IEP goals, documents (PDF/images/DOCX up to 20 MB) | Approve, reject, disable or re-enable users; promote or demote admins |
 | Sessions: date, start and end time, site → **Draft** → **Signed** (locked) | See every teacher, child and session, with filters |
 | Describe the session by **typing** or **voice** (multiple clips, pause, re-record, playback). Voice is only transcribed, and the transcript stays editable | Reassign a child to another teacher |
 | **AI fill** turns the description into the form. AI-filled fields stay highlighted until the teacher confirms or edits them, a checklist shows missing items, and teacher edits are never silently overwritten | Settings: Gemini API key (encrypted, only the last 4 characters shown), model picker, Test connection, organization name and address, audio retention |
 | The form can always be filled in by hand, with no AI needed | Audit log viewer |
 | **Session narrative** card (top of the session page): **Build narrative** writes it from the form's answers with fixed rules (no AI); the teacher edits and approves it. Printed as the last section of the PDF (above the signature) when the note is signed; edit, rebuild or delete it while the note is a draft, and through Amend after signing | Add children for any teacher; edit details, goals and documents; delete children, drafts and signed notes (type `DELETE`) |
 | Delete own sessions, drafts and signed notes (signed: type `DELETE`), from the session page or the trash icon in the child's Sessions list; delete own children that have no signed notes (type the name); edit a document's label/category or delete it | |
-| Review → sign by drawing, typing, or a saved signature → PDF that looks like the paper form | ZIP export of signed PDFs, with a CSV manifest |
+| Review → sign by drawing, typing, or a saved signature → PDF that looks like the paper form | ZIP export of signed PDFs, with a CSV manifest (includes each session's direct/indirect type and hours, for billing) |
 | Download, share the file through the phone's share sheet, or create a private link that expires and can be revoked | |
 | Amend a signed note: a new version that supersedes the original once it's signed | |
 

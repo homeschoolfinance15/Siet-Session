@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { formatDateUS, mandateLabel } from "@/lib/utils";
+import { formatDateUS, mandateLabel, type Mandate } from "@/lib/utils";
 
 export function ChildCard({
   child,
@@ -13,11 +13,9 @@ export function ChildCard({
     lastName: string;
     nycId: string;
     site: string | null;
-    mandateFrequency: number | null;
-    mandateMinutes: number | null;
     lastSessionDate: Date | null;
     draftCount: number;
-  };
+  } & Mandate;
 }) {
   return (
     <Link href={`/children/${child.id}`} className="group block focus-visible:outline-none">
@@ -35,7 +33,7 @@ export function ChildCard({
           </div>
           <p className="truncate text-xs text-muted-foreground">
             NYC ID {child.nycId}
-            {child.mandateFrequency || child.mandateMinutes ? ` · ${mandateLabel(child.mandateFrequency, child.mandateMinutes)}` : ""}
+            {mandateLabel(child) ? ` · ${mandateLabel(child)}` : ""}
           </p>
           <p className="truncate text-xs text-muted-foreground">
             {child.lastSessionDate ? `Last session ${formatDateUS(child.lastSessionDate)}` : "No sessions yet"}

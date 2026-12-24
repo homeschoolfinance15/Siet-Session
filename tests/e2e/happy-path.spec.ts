@@ -45,10 +45,12 @@ test("teacher signs a note end to end; admin sees it", async ({ browser, page })
   await page.getByLabel("Last name").fill(child.last);
   await page.getByLabel("NYC ID #").fill(child.nycId);
   await page.getByLabel("Date of birth").fill("2021-04-05");
-  await page.locator("#mandateFrequency").fill("3");
+  await page.locator("#mandateFrequency").fill("7");
+  await page.getByRole("button", { name: "Direct: half more", exact: true }).click();
   await page.locator("#mandateMinutes").fill("30");
   await page.getByRole("button", { name: "Add child" }).click();
   await page.waitForURL(/tab=details/);
+  await expect(page.getByText("7.5 x 30 min / wk").first()).toBeVisible();
   await page.locator("#goal-area").selectOption("social_emotional");
   await page.locator("#goal-text").fill("Will take turns with a peer during play for 3 exchanges.");
   await page.getByRole("button", { name: "Add goal" }).click();

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatDateUS, formatTime12, durationMinutes, mandateLabel } from "@/lib/utils";
+import { formatDateUS, formatTime12, durationMinutes, mandateLabel, type Mandate } from "@/lib/utils";
 
 export type HeaderInfo = {
   childId: string;
@@ -11,9 +11,7 @@ export type HeaderInfo = {
   sessionDate: Date;
   startTime: string;
   endTime: string;
-  mandateFrequency: number | null;
-  mandateMinutes: number | null;
-};
+} & Mandate;
 
 function Cell({ label, children, id, wide }: { label: string; children: React.ReactNode; id?: string; wide?: boolean }) {
   return (
@@ -40,7 +38,7 @@ export function SessionHeaderCard({ h, editSlot, canEditChild }: { h: HeaderInfo
           {formatTime12(h.endTime)}
           {dur != null && <span className="text-muted-foreground"> · {dur} min</span>}
         </Cell>
-        <Cell label="IEP mandate">{mandateLabel(h.mandateFrequency, h.mandateMinutes)}</Cell>
+        <Cell label="IEP mandate">{mandateLabel(h)}</Cell>
       </dl>
       {(editSlot || canEditChild) && (
         <div className="mt-3 flex flex-wrap items-center gap-3 border-t pt-3">
