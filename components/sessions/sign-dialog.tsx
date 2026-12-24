@@ -12,6 +12,7 @@ import { Alert } from "@/components/ui/alert";
 import { SignaturePad, typedSignatureToPng, type SignaturePadHandle } from "@/components/signature/signature-pad";
 import { signSessionAction } from "@/lib/actions/signing";
 import { fieldLabel } from "@/lib/schema/labels";
+import { useOrg } from "@/components/org-provider";
 import { formatDateTime } from "@/lib/utils";
 import type { EditorApi } from "./session-editor";
 
@@ -39,6 +40,7 @@ export function SignDialog({
   api: EditorApi | null;
   warnings: { path: string; message: string }[];
 }) {
+  const { staffTerm } = useOrg();
   const router = useRouter();
   const pad = React.useRef<SignaturePadHandle>(null);
   const [method, setMethod] = React.useState<"default" | "draw" | "type">(signer.hasDefaultSignature ? "default" : "draw");
@@ -175,7 +177,7 @@ export function SignDialog({
         )}
 
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field id="sign-cert" label="SEIT certification #">
+          <Field id="sign-cert" label={`${staffTerm} certification #`}>
             <Input id="sign-cert" value={cert} onChange={(e) => setCert(e.target.value)} maxLength={60} />
           </Field>
           <Field id="sign-title" label="Title">
@@ -225,10 +227,11 @@ export function SignDialog({
 
 /** "Date signed" preview. Mounted with the dialog content, so it starts fresh each time it opens. */
 function SignedAtClock() {
+  const { timeZone } = useOrg();
   const [now, setNow] = React.useState(() => new Date());
   React.useEffect(() => {
     const t = window.setInterval(() => setNow(new Date()), 30_000);
     return () => window.clearInterval(t);
   }, []);
-  return <Input id="sign-date" value={formatDateTime(now)} readOnly className="bg-muted" />;
+  return <Input id="sign-date" value={formatDateTime(now, timeZone)} readOnly className="bg-muted" />;
 }

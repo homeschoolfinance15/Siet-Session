@@ -6,6 +6,7 @@ import { findChildForUser, findSessionForUser, findResponsibilityFormTeacher, ca
 import { AUDIO_MAX_BYTES, DOCUMENT_CONTENT_TYPES, DOCUMENT_MAX_BYTES, GEMINI_AUDIO_TYPES, SIGNED_FORM_CONTENT_TYPES, storagePaths } from "./types";
 
 export const uploadPayloadSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("org-document") }),
   z.object({ kind: z.literal("document"), childId: z.string().min(1) }),
   z.object({ kind: z.literal("responsibility-form"), userId: z.string().min(1) }),
   z.object({ kind: z.literal("audio"), sessionId: z.string().min(1) }),
@@ -23,6 +24,12 @@ export async function authorizeUpload(user: CurrentUser, pathname: string, rawPa
   if (!parsed.success) throw new AuthError(403, "Invalid upload request");
   if (pathname.includes("..") || pathname.startsWith("/")) throw new AuthError(403, "Invalid path");
   const payload = parsed.data;
+
+  if (payload.kind === "org-document") {
+    if (user.role !== "ADMIN") throw new AuthError(404, "Not found");
+    if (!pathname.startsWith(storagePaths.orgDocumentPrefix)) throw new AuthError(403, "Path not allowed");
+    return { allowedContentTypes: DOCUMENT_CONTENT_TYPES, maximumSizeInBytes: DOCUMENT_MAX_BYTES };
+  }
 
   if (payload.kind === "document") {
     const child = await findChildForUser(user, payload.childId);

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { Filter, Pencil, Plus } from "lucide-react";
 import { db } from "@/lib/db";
+import { getOrg } from "@/lib/org";
 import { requireAdmin } from "@/lib/auth/dal";
 import { PageHeader, EmptyState } from "@/components/layout/page-header";
 import { Card } from "@/components/ui/card";
@@ -17,6 +18,7 @@ export const metadata = { title: "All children" };
 
 export default async function AdminChildrenPage({ searchParams }: { searchParams: Promise<{ q?: string; teacher?: string; archived?: string }> }) {
   await requireAdmin();
+  const { childIdLabel } = await getOrg();
   const { q, teacher, archived } = await searchParams;
   const where: Prisma.ChildWhereInput = { archivedAt: archived === "1" ? { not: null } : null };
   if (teacher) where.teacherId = teacher;
@@ -65,7 +67,7 @@ export default async function AdminChildrenPage({ searchParams }: { searchParams
         <form className="grid gap-3 sm:grid-cols-4" method="get">
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <Label htmlFor="c-q">Search</Label>
-            <Input id="c-q" name="q" defaultValue={q} placeholder="Name or NYC ID" />
+            <Input id="c-q" name="q" defaultValue={q} placeholder={`Name or ${childIdLabel}`} />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="c-teacher">Teacher</Label>
@@ -97,10 +99,10 @@ export default async function AdminChildrenPage({ searchParams }: { searchParams
               <Link href={`/children/${c.id}`} className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium text-primary">{fullName(c)}</span>
-                  {(nycCounts.get(c.nycId) ?? 0) > 1 && <Badge variant="draft">Duplicate NYC ID</Badge>}
+                  {(nycCounts.get(c.nycId) ?? 0) > 1 && <Badge variant="draft">Duplicate {childIdLabel}</Badge>}
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  NYC ID {c.nycId} · DOB {formatDateUS(c.dob)} · {c.site || "No site"} · {mandateLabel(c)}
+                  {childIdLabel} {c.nycId} · DOB {formatDateUS(c.dob)} · {c.site || "No site"} · {mandateLabel(c)}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   Teacher: {c.teacher.name} · {c._count.sessions} signed note{c._count.sessions === 1 ? "" : "s"}

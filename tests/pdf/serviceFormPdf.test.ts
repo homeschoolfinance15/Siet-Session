@@ -26,6 +26,7 @@ const session = (day: number, over: Partial<ServiceFormSession> = {}): ServiceFo
 
 const input = (providers: ServiceFormInput["providers"]): ServiceFormInput => ({
   orgName: "Almond Tree NY Inc.",
+  preschoolCode: null,
   child: { firstName: "Sample", lastName: "Child", nycId: "123456789", site: "Little Stars Preschool", mandateFrequency: 7.5, mandateMinutes: 60, indirectFrequency: null, indirectMinutes: null },
   period: parseServicePeriod("2026-12")!,
   providers,

@@ -1,8 +1,8 @@
-import Image from "next/image";
 import { redirect } from "next/navigation";
 import { Clock } from "lucide-react";
 import { requireUser } from "@/lib/auth/dal";
 import { logoutAction } from "@/lib/actions/auth";
+import { OrgLogo } from "@/components/layout/org-logo";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
@@ -13,7 +13,9 @@ export default async function PendingPage() {
   if (u.status === "APPROVED") redirect("/");
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center px-4 py-8">
-      <Image src="/logo.png" alt="Almond Tree New York" width={120} height={75} className="mb-6" />
+      <div className="mb-6">
+        <OrgLogo />
+      </div>
       <Card className="w-full max-w-md text-center">
         <CardHeader className="items-center">
           <div className="mx-auto mb-2 flex size-12 items-center justify-center rounded-full bg-draft-bg text-draft-fg">

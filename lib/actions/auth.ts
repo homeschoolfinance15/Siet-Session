@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { getOrg } from "@/lib/org";
 import { hashPassword, verifyPassword, DUMMY_HASH } from "@/lib/auth/password";
 import { createSession, destroyAllSessionsForUser, destroyCurrentSession } from "@/lib/auth/session";
 import { getCurrentUser } from "@/lib/auth/dal";
@@ -56,7 +57,7 @@ export async function signupAction(_prev: FormState, fd: FormData): Promise<Form
   if (admins.length) {
     await sendMail({
       to: admins.map((a) => a.email),
-      subject: "New SEIT teacher waiting for approval",
+      subject: `New teacher waiting for approval in ${(await getOrg()).appName}`,
       text: `${name} (${email}) signed up and is waiting for approval.\n\nReview: ${getAppUrl()}/admin/teachers?status=PENDING`,
     });
   }
@@ -158,7 +159,7 @@ export async function forgotPasswordAction(_prev: FormState, fd: FormData): Prom
     const link = `${getAppUrl()}/reset-password?token=${encodeURIComponent(token)}`;
     await sendMail({
       to: user.email,
-      subject: "Reset your SEIT Notes password",
+      subject: `Reset your ${(await getOrg()).appName} password`,
       text: `Hi ${user.name},\n\nUse this link to reset your password (valid for 1 hour):\n${link}\n\nIf you didn't ask for this, you can ignore this email.`,
     });
     await audit({ actorId: user.id, action: "auth.password_reset_requested", targetType: "User", targetId: user.id, ip });

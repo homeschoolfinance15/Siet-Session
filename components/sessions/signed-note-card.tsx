@@ -2,10 +2,11 @@ import Link from "next/link";
 import { CheckCircle2, Download, ExternalLink, History, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
+import { getOrg } from "@/lib/org";
 import { formatDateTime } from "@/lib/utils";
 import { AmendButton } from "./amend-button";
 
-export function SignedNoteCard({
+export async function SignedNoteCard({
   s,
   canAmend,
   amendment,
@@ -27,13 +28,14 @@ export function SignedNoteCard({
   supersedes: { id: string; version: number } | null;
   shareSlot?: React.ReactNode;
 }) {
+  const { timeZone } = await getOrg();
   return (
     <div className="flex flex-col gap-3">
       {s.supersededAt && amendment && (
         <Alert variant="warning">
           <History />
           <span>
-            Superseded on {formatDateTime(s.supersededAt)} by{" "}
+            Superseded on {formatDateTime(s.supersededAt, timeZone)} by{" "}
             <Link className="font-medium underline" href={`/sessions/${amendment.id}`}>
               version {amendment.version}
             </Link>
@@ -49,7 +51,7 @@ export function SignedNoteCard({
           <p className="text-sm">
             Signed by <span className="font-medium">{s.signedName}</span>
             {s.certificationNumber || s.title ? ` (${[s.certificationNumber, s.title].filter(Boolean).join(" / ")})` : ""} on{" "}
-            {formatDateTime(s.signedAt)}
+            {formatDateTime(s.signedAt, timeZone)}
           </p>
           {supersedes && (
             <p className="text-sm text-muted-foreground">

@@ -30,15 +30,15 @@ function addDays(iso: string, n: number) {
 }
 
 /** Resolve shortcut ranges into explicit from/to (session dates, inclusive). */
-export function resolveDateRange(p: SessionFilterParams): { from?: string; to?: string } {
+export function resolveDateRange(p: SessionFilterParams, timeZone: string): { from?: string; to?: string } {
   if (p.range === "week") {
-    const today = todayISO();
+    const today = todayISO(timeZone);
     const dow = fromISODate(today).getUTCDay();
     const monday = addDays(today, -((dow + 6) % 7));
     return { from: monday, to: addDays(monday, 6) };
   }
   if (p.range === "month") {
-    const today = todayISO();
+    const today = todayISO(timeZone);
     const first = `${today.slice(0, 8)}01`;
     const next = fromISODate(first);
     next.setUTCMonth(next.getUTCMonth() + 1);
@@ -49,7 +49,7 @@ export function resolveDateRange(p: SessionFilterParams): { from?: string; to?: 
 }
 
 /** Admin-wide session filter → Prisma where. (Admins see everything; this only narrows.) */
-export function sessionFilterWhere(p: SessionFilterParams): Prisma.SessionWhereInput {
+export function sessionFilterWhere(p: SessionFilterParams, timeZone: string): Prisma.SessionWhereInput {
   const where: Prisma.SessionWhereInput = {};
   const and: Prisma.SessionWhereInput[] = [];
   if (p.archived !== "1") where.archivedAt = null;
@@ -67,7 +67,7 @@ export function sessionFilterWhere(p: SessionFilterParams): Prisma.SessionWhereI
       },
     });
   }
-  const { from, to } = resolveDateRange(p);
+  const { from, to } = resolveDateRange(p, timeZone);
   if (from || to) {
     where.sessionDate = { ...(from ? { gte: fromISODate(from) } : {}), ...(to ? { lte: fromISODate(to) } : {}) };
   }

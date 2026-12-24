@@ -4,10 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { getOrg } from "@/lib/org";
 import { requireApproved } from "@/lib/auth/dal";
 import { audit } from "@/lib/audit";
-import { findChildForUser } from "@/lib/authz";
-import { fromISODate, toISODate } from "@/lib/utils";
+import { findChildForUser, findSignableForm } from "@/lib/authz";
+import { fromISODate, todayISO, toISODate } from "@/lib/utils";
 import { childSchema, documentCategorySchema, firstAttendSchema, goalSchema } from "@/lib/validation/child";
 import { formToObject, type FormState } from "@/lib/validation/auth";
 import {
@@ -48,7 +49,7 @@ export async function createChildAction(_prev: FormState, fd: FormData): Promise
     return {
       values,
       error: "DUPLICATE_NYC_ID",
-      message: `Another child already has NYC ID # ${d.nycId}. Double-check the number. You can still save if it's correct.`,
+      message: `Another child already has ${(await getOrg()).childIdLabel} # ${d.nycId}. Double-check the number. You can still save if it's correct.`,
     };
   }
 
@@ -77,7 +78,7 @@ export async function updateChildAction(childId: string, _prev: FormState, fd: F
     return {
       values,
       error: "DUPLICATE_NYC_ID",
-      message: `Another child already has NYC ID # ${d.nycId}. Double-check the number. You can still save if it's correct.`,
+      message: `Another child already has ${(await getOrg()).childIdLabel} # ${d.nycId}. Double-check the number. You can still save if it's correct.`,
     };
   }
 
@@ -115,8 +116,10 @@ export async function saveFirstAttendAction(childId: string, _prev: FormState, f
   const user = await requireApproved();
   const child = await findChildForUser(user, childId);
   if (!child) return { error: "Child not found" };
+  const org = await getOrg();
+  if (org.firstAttendRule === "OFF") return { error: "Your organization doesn't use this form." };
   const values = formToObject(fd, ["firstSessionDate"]);
-  const parsed = firstAttendSchema.safeParse(values);
+  const parsed = firstAttendSchema(todayISO(org.timeZone)).safeParse(values);
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
   const date = parsed.data.firstSessionDate;
   const before = await db.firstAttendForm.findUnique({ where: { childId: child.id } });
@@ -134,7 +137,7 @@ export async function saveFirstAttendAction(childId: string, _prev: FormState, f
     metadata: before ? { from: toISODate(before.firstSessionDate), to: date } : { date },
   });
   revalidatePath(`/children/${child.id}`);
-  return { ok: true, message: before ? "First attend date saved" : "First attend form submitted" };
+  return { ok: true, message: before ? "Date saved" : `${org.firstAttendName} submitted` };
 }
 
 // ---------- IEP goals ----------
@@ -178,6 +181,8 @@ const registerSchema = z.object({
   pathname: z.string().min(1).max(500),
   fileName: z.string().trim().min(1).max(255),
   category: documentCategorySchema,
+  /** Set when this is a signed copy of one of the organization's forms */
+  orgFormId: z.string().min(1).optional(),
   label: z.string().trim().max(160).optional(),
 });
 
@@ -186,12 +191,13 @@ export async function registerDocumentAction(input: z.infer<typeof registerSchem
   const user = await requireApproved();
   const parsed = registerSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid upload" };
-  const { childId, pathname, fileName, category, label } = parsed.data;
+  const { childId, pathname, fileName, category, orgFormId, label } = parsed.data;
   const child = await findChildForUser(user, childId);
   if (!child) return { ok: false, error: "Child not found" };
   if (!pathname.startsWith(storagePaths.documentPrefix(child.id)) || pathname.includes("..")) {
     return { ok: false, error: "Upload path not allowed" };
   }
+  if (orgFormId && !(await findSignableForm(orgFormId, "CHILD"))) return { ok: false, error: "This form no longer asks for signed copies." };
   const st = storage();
   const info = await st.head(pathname);
   if (!info) return { ok: false, error: "Upload not found. Please try again." };
@@ -200,9 +206,9 @@ export async function registerDocumentAction(input: z.infer<typeof registerSchem
     await st.delete(pathname).catch(() => {});
     return { ok: false, error: "File type or size not allowed (PDF, image or Word, max 20 MB)." };
   }
-  if (category === "PULL_OUT_CONSENT" && !SIGNED_FORM_CONTENT_TYPES.includes(contentType)) {
+  if (orgFormId && !SIGNED_FORM_CONTENT_TYPES.includes(contentType)) {
     await st.delete(pathname).catch(() => {});
-    return { ok: false, error: "Upload the signed consent as a PDF or a photo." };
+    return { ok: false, error: "Upload the signed form as a PDF or a photo." };
   }
   const existing = await db.childDocument.findUnique({ where: { storageKey: pathname } });
   if (existing) return { ok: true, id: existing.id };
@@ -211,6 +217,7 @@ export async function registerDocumentAction(input: z.infer<typeof registerSchem
       childId: child.id,
       uploadedById: user.id,
       category,
+      orgFormId,
       label: label || null,
       fileName,
       mimeType: contentType,
@@ -223,7 +230,7 @@ export async function registerDocumentAction(input: z.infer<typeof registerSchem
     action: "document.upload",
     targetType: "ChildDocument",
     targetId: doc.id,
-    metadata: { childId: child.id, category, sizeBytes: info.size, mimeType: contentType },
+    metadata: { childId: child.id, category, orgFormId: orgFormId ?? null, sizeBytes: info.size, mimeType: contentType },
   });
   revalidatePath(`/children/${child.id}`);
   return { ok: true, id: doc.id };

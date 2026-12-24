@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Prisma, UserStatus } from "@prisma/client";
 import { db } from "@/lib/db";
+import { getOrg } from "@/lib/org";
 import { requireAdmin } from "@/lib/auth/dal";
 import { PageHeader, EmptyState } from "@/components/layout/page-header";
 import { Card } from "@/components/ui/card";
@@ -21,14 +22,16 @@ const FILTERS: { value: string; label: string }[] = [
 
 export default async function TeachersPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
   const me = await requireAdmin();
+  const { timeZone } = await getOrg();
   const { status, q } = await searchParams;
   const where: Prisma.UserWhereInput = {};
   if (status && ["PENDING", "APPROVED", "DISABLED", "REJECTED"].includes(status)) where.status = status as UserStatus;
   if (q) where.OR = [{ name: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }];
+  const teacherForms = await db.orgDocument.findMany({ where: { kind: "FORM", audience: "TEACHER", collectSigned: true }, orderBy: { name: "asc" }, select: { id: true, name: true } });
   const users = await db.user.findMany({
     where,
     orderBy: [{ status: "asc" }, { createdAt: "desc" }],
-    include: { _count: { select: { children: { where: { archivedAt: null } }, sessions: true, responsibilityForms: true } } },
+    include: { _count: { select: { children: { where: { archivedAt: null } }, sessions: true } }, responsibilityForms: { select: { orgFormId: true } } },
     take: 200,
   });
 
@@ -72,14 +75,20 @@ export default async function TeachersPage({ searchParams }: { searchParams: Pro
                   </Link>
                   <UserStatusBadge status={u.status} />
                   {u.role === "ADMIN" && <Badge variant="secondary">Admin</Badge>}
-                  {u.role === "TEACHER" && u.status === "APPROVED" && u._count.responsibilityForms === 0 && (
-                    <Badge variant="muted">No responsibilities form</Badge>
-                  )}
+                  {u.role === "TEACHER" &&
+                    u.status === "APPROVED" &&
+                    teacherForms
+                      .filter((f) => !u.responsibilityForms.some((s) => s.orgFormId === f.id))
+                      .map((f) => (
+                        <Badge key={f.id} variant="muted">
+                          Not signed: {f.name}
+                        </Badge>
+                      ))}
                 </div>
                 <p className="truncate text-sm text-muted-foreground">{u.email}</p>
                 <p className="text-xs text-muted-foreground">
                   {u.certificationNumber ? `Cert # ${u.certificationNumber} · ` : ""}
-                  {u._count.children} children · {u._count.sessions} sessions · joined {formatDateTime(u.createdAt)}
+                  {u._count.children} children · {u._count.sessions} sessions · joined {formatDateTime(u.createdAt, timeZone)}
                 </p>
               </div>
               <UserActions userId={u.id} status={u.status} role={u.role} isSelf={u.id === me.id} />

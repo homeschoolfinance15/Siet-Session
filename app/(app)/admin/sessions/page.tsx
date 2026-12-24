@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, FileArchive, Filter } from "lucide-react";
 import { db } from "@/lib/db";
+import { getOrg } from "@/lib/org";
 import { requireAdmin } from "@/lib/auth/dal";
 import { PageHeader, EmptyState } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -18,10 +19,11 @@ const PAGE_SIZE = 50;
 
 export default async function AdminSessionsPage({ searchParams }: { searchParams: Promise<SessionFilterParams> }) {
   await requireAdmin();
+  const org = await getOrg();
   const p = await searchParams;
   const page = Math.max(1, Number(p.page) || 1);
-  const where = sessionFilterWhere(p);
-  const range = resolveDateRange(p);
+  const where = sessionFilterWhere(p, org.timeZone);
+  const range = resolveDateRange(p, org.timeZone);
   const [teachers, total, signedCount, sessions] = await Promise.all([
     db.user.findMany({ where: { sessions: { some: {} } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     db.session.count({ where }),
@@ -57,7 +59,7 @@ export default async function AdminSessionsPage({ searchParams }: { searchParams
         <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6" method="get">
           <div className="flex flex-col gap-1.5 lg:col-span-2">
             <Label htmlFor="f-q">Child</Label>
-            <Input id="f-q" name="q" defaultValue={p.q ?? (childFilter ? fullName(childFilter) : "")} placeholder="Name or NYC ID" />
+            <Input id="f-q" name="q" defaultValue={p.q ?? (childFilter ? fullName(childFilter) : "")} placeholder={`Name or ${org.childIdLabel}`} />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="f-teacher">Teacher</Label>
@@ -129,7 +131,7 @@ export default async function AdminSessionsPage({ searchParams }: { searchParams
                   {formatDateUS(s.sessionDate)} · {formatTime12(s.startTime)}–{formatTime12(s.endTime)} · {s.teacher.name}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {s.signedAt ? `Signed ${formatDateTime(s.signedAt)}` : `Created ${formatDateTime(s.createdAt)} · updated ${formatDateTime(s.updatedAt)}`}
+                  {s.signedAt ? `Signed ${formatDateTime(s.signedAt, org.timeZone)}` : `Created ${formatDateTime(s.createdAt, org.timeZone)} · updated ${formatDateTime(s.updatedAt, org.timeZone)}`}
                 </p>
               </Link>
               <SessionQuickActions session={{ id: s.id, status: s.status, hasPdf: !!s.pdfKey, superseded: !!s.supersededAt }} />

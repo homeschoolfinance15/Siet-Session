@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { getOrg } from "@/lib/org";
 import { apiRequireApproved, authErrorResponse } from "@/lib/auth/dal";
 import { apiSession } from "@/lib/authz";
 import { audit } from "@/lib/audit";
@@ -22,7 +23,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ sessionId: stri
       metadata: { childId: s.childId, version: s.version },
     });
     return serveStoredFile(s.pdfKey!, {
-      fileName: noteDownloadName(s),
+      fileName: noteDownloadName(s, (await getOrg()).staffTerm),
       contentType: "application/pdf",
       disposition: download ? "attachment" : "inline",
       trusted: true,

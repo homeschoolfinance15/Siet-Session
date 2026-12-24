@@ -5,7 +5,7 @@ import { z } from "zod";
  * Header fields (child name, NYC ID, DOB, SEIT name, mandate, signature) come from
  * the database and are intentionally NOT part of this schema.
  *
- * Option values mirror the Almond Tree paper form. Human-readable labels live in ./labels.ts.
+ * Option values mirror the paper form the app started from. Human-readable labels live in ./labels.ts.
  */
 
 export const SESSION_TYPES = ["direct", "indirect"] as const;

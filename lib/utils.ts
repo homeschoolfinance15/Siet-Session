@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { DEFAULT_TIME_ZONE } from "@/lib/org-defaults";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -51,8 +52,8 @@ export function formatDateUS(d: Date | string | null | undefined): string {
   return `${m}/${day}/${y}`;
 }
 
-/** Today's date in America/New_York as "YYYY-MM-DD" (the org is in Brooklyn). */
-export function todayISO(timeZone = "America/New_York"): string {
+/** Today's date as "YYYY-MM-DD" in the organization's time zone (Settings). */
+export function todayISO(timeZone = DEFAULT_TIME_ZONE): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone,
     year: "numeric",
@@ -62,7 +63,7 @@ export function todayISO(timeZone = "America/New_York"): string {
   return parts; // en-CA gives YYYY-MM-DD
 }
 
-export function formatDateTime(d: Date | string, timeZone = "America/New_York"): string {
+export function formatDateTime(d: Date | string, timeZone = DEFAULT_TIME_ZONE): string {
   return new Intl.DateTimeFormat("en-US", {
     timeZone,
     dateStyle: "medium",

@@ -2,13 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Plus } from "lucide-react";
 import { db } from "@/lib/db";
+import { getOrg } from "@/lib/org";
 import { requireAdmin } from "@/lib/auth/dal";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SessionStatusBadge, UserStatusBadge } from "@/components/admin/status-badge";
-import { ResponsibilityFormCard } from "@/components/profile/responsibility-form-card";
+import { TeacherFormCards } from "@/components/profile/teacher-form-cards";
 import { UserActions } from "@/components/admin/user-actions";
 import { SessionQuickActions } from "@/components/sessions/session-quick-actions";
 import { daysAgo, formatDateTime, formatDateUS, formatTime12, fullName, mandateLabel } from "@/lib/utils";
@@ -17,6 +18,7 @@ export const metadata = { title: "Teacher" };
 
 export default async function TeacherDetailPage({ params }: { params: Promise<{ userId: string }> }) {
   const me = await requireAdmin();
+  const org = await getOrg();
   const { userId } = await params;
   const u = await db.user.findUnique({
     where: { id: userId },
@@ -66,11 +68,11 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
               <dt className="text-muted-foreground">Phone</dt>
               <dd>{u.phone || "—"}</dd>
               <dt className="text-muted-foreground">Joined</dt>
-              <dd>{formatDateTime(u.createdAt)}</dd>
+              <dd>{formatDateTime(u.createdAt, org.timeZone)}</dd>
               <dt className="text-muted-foreground">Approved</dt>
-              <dd>{u.approvedAt ? `${formatDateTime(u.approvedAt)}${u.approvedBy ? ` by ${u.approvedBy.name}` : ""}` : "—"}</dd>
+              <dd>{u.approvedAt ? `${formatDateTime(u.approvedAt, org.timeZone)}${u.approvedBy ? ` by ${u.approvedBy.name}` : ""}` : "—"}</dd>
               <dt className="text-muted-foreground">Last sign-in</dt>
-              <dd>{lastLogin ? formatDateTime(lastLogin.createdAt) : "—"}</dd>
+              <dd>{lastLogin ? formatDateTime(lastLogin.createdAt, org.timeZone) : "—"}</dd>
             </dl>
             <div className="mt-4 grid grid-cols-3 gap-2 text-center">
               <div className="rounded-lg bg-muted p-2">
@@ -121,7 +123,7 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
             )}
           </CardContent>
         </Card>
-        <ResponsibilityFormCard userId={u.id} className="lg:col-span-3" />
+        <TeacherFormCards userId={u.id} className="lg:col-span-3" />
         <Card className="lg:col-span-3">
           <CardHeader className="flex-row items-center justify-between">
             <CardTitle>Children</CardTitle>
@@ -143,7 +145,7 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
                     <Link href={`/children/${c.id}`} className="block rounded-lg border p-3 hover:bg-accent">
                       <p className="font-medium text-primary">{fullName(c)}</p>
                       <p className="text-xs text-muted-foreground">
-                        NYC ID {c.nycId} · {mandateLabel(c)}
+                        {org.childIdLabel} {c.nycId} · {mandateLabel(c)}
                       </p>
                     </Link>
                   </li>

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { mailFrom } from "@/lib/mailer";
+import { isReadableBrandColor } from "@/lib/org-defaults";
 import { decryptSecret, encryptSecret, getKey, safeEqual } from "@/lib/crypto";
 import { noteDownloadName } from "@/lib/pdf/note-file";
 import { storagePaths } from "@/lib/storage/types";
@@ -31,8 +33,8 @@ describe("crypto", () => {
 describe("file naming", () => {
   it("uses the spec's download name and storage path", () => {
     const s = { child: { firstName: "Dina", lastName: "O'Rosen" }, sessionDate: new Date("2026-11-02T00:00:00Z"), startTime: "09:05", version: 1 };
-    expect(noteDownloadName(s)).toBe("ORosen_Dina_SEIT_Note_2026-11-02_0905.pdf");
-    expect(noteDownloadName({ ...s, version: 2 })).toBe("ORosen_Dina_SEIT_Note_2026-11-02_0905_v2.pdf");
+    expect(noteDownloadName(s, "SEIT")).toBe("ORosen_Dina_SEIT_Note_2026-11-02_0905.pdf");
+    expect(noteDownloadName({ ...s, version: 2 }, "SEIT")).toBe("ORosen_Dina_SEIT_Note_2026-11-02_0905_v2.pdf");
     const folder = storagePaths.sessionFolder("c1", "2026-11-02", "09:05", "s1");
     expect(storagePaths.pdfForSession(folder, 3)).toBe("children/c1/sessions/2026-11-02_0905_s1/note_v3.pdf");
   });
@@ -50,5 +52,19 @@ describe("checklist anchors", () => {
     expect(fieldAnchorId("support_given.degree")).toBe("field-support_given-degree");
     expect(fieldAnchorId("goals_addressed[1].progress")).toBe("field-goals_addressed-1-progress");
     expect(fieldAnchorId("child_outcome.foo")).toBe("field-child_outcome");
+  });
+});
+
+describe("organization settings", () => {
+  it("only accepts colors that white text is readable on", () => {
+    expect(isReadableBrandColor("#25306b")).toBe(true);
+    expect(isReadableBrandColor("#ffee88")).toBe(false);
+  });
+  it("uses the sender name from Settings, then MAIL_FROM, then the app's name", () => {
+    const org = { mailFromName: null, appName: "Notes" };
+    expect(mailFrom("Our Org <a@b.org>", org)).toBe('"Our Org" <a@b.org>');
+    expect(mailFrom("Our Org <a@b.org>", { ...org, mailFromName: 'New "Name"\r\nBcc: x' })).toBe('"New NameBcc: x" <a@b.org>');
+    expect(mailFrom("a@b.org", org)).toBe('"Notes" <a@b.org>');
+    expect(mailFrom(undefined, org)).toBe('"Notes" <onboarding@resend.dev>');
   });
 });

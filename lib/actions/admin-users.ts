@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { getOrg } from "@/lib/org";
 import { requireAdmin } from "@/lib/auth/dal";
 import { audit } from "@/lib/audit";
 import { destroyAllSessionsForUser } from "@/lib/auth/session";
@@ -36,7 +37,7 @@ export async function adminUserAction(input: { userId: string; op: string }): Pr
       await audit({ actorId: admin.id, action: "user.approve", targetType: "User", targetId: userId });
       await sendMail({
         to: target.email,
-        subject: "Your SEIT Notes account is approved",
+        subject: `Your ${(await getOrg()).appName} account is approved`,
         text: `Hi ${target.name},\n\nYour account has been approved. You can sign in here:\n${getAppUrl()}/login`,
       });
       break;

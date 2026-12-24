@@ -39,7 +39,7 @@ export async function uploadToStorage(opts: {
   pathname: string;
   file: Blob;
   contentType: string;
-  payload: ClientUploadPayload;
+  payload: ClientUploadPayload | { kind: "org-document" };
   onProgress?: (pct: number) => void;
 }): Promise<{ pathname: string }> {
   if (opts.driver === "vercel-blob") {

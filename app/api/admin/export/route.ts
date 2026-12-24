@@ -1,5 +1,6 @@
 import { makeZip } from "client-zip";
 import { db } from "@/lib/db";
+import { getOrg } from "@/lib/org";
 import { apiRequireAdmin, authErrorResponse } from "@/lib/auth/dal";
 import { audit } from "@/lib/audit";
 import { storage } from "@/lib/storage";
@@ -28,7 +29,8 @@ export async function GET(req: Request) {
     const admin = await apiRequireAdmin();
     await enforceRateLimit(`export:${admin.id}`, 20, 3600);
     const p = Object.fromEntries(new URL(req.url).searchParams) as SessionFilterParams;
-    const where = { AND: [sessionFilterWhere(p), { status: "SIGNED" as const, pdfKey: { not: null } }] };
+    const org = await getOrg();
+    const where = { AND: [sessionFilterWhere(p, org.timeZone), { status: "SIGNED" as const, pdfKey: { not: null } }] };
     const count = await db.session.count({ where });
     if (count === 0) return new Response("No signed notes match these filters.", { status: 404 });
     if (count > MAX_FILES) {
@@ -70,7 +72,7 @@ export async function GET(req: Request) {
       ];
       for (const s of sessions) {
         const folder = `${slugifyFilePart(s.teacher.name)}/${slugifyFilePart(s.child.lastName)}_${slugifyFilePart(s.child.firstName)}`;
-        const name = `${folder}/${noteDownloadName(s)}`;
+        const name = `${folder}/${noteDownloadName(s, org.staffTerm)}`;
         const obj = await st.get(s.pdfKey!);
         if (!obj) {
           missing.push(name);
@@ -93,7 +95,7 @@ export async function GET(req: Request) {
     return new Response(makeZip(entries()), {
       headers: {
         "Content-Type": "application/zip",
-        "Content-Disposition": `attachment; filename="SEIT_Notes_${todayISO()}.zip"`,
+        "Content-Disposition": `attachment; filename="${slugifyFilePart(org.staffTerm)}_Notes_${todayISO(org.timeZone)}.zip"`,
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
       },

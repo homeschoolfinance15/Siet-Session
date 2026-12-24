@@ -14,7 +14,6 @@ import {
   saveAudioSettingsAction,
   saveGeminiKeyAction,
   saveModelAction,
-  saveOrgAction,
   testConnectionAction,
 } from "@/lib/actions/settings";
 
@@ -151,41 +150,6 @@ export function GeminiSettings({ last4, model, mock }: { last4: string | null; m
             </Alert>
           )}
         </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-export function OrgSettings({ orgName, orgAddress }: { orgName: string; orgAddress: string }) {
-  const [name, setName] = useState(orgName);
-  const [address, setAddress] = useState(orgAddress);
-  const [pending, start] = useTransition();
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Organization</CardTitle>
-        <CardDescription>Printed in the header of every session-note PDF. The name is also the provider on the SEIT Service Form.</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <Field id="orgName" label="Name">
-          <Input id="orgName" value={name} onChange={(e) => setName(e.target.value)} />
-        </Field>
-        <Field id="orgAddress" label="Address">
-          <Input id="orgAddress" value={address} onChange={(e) => setAddress(e.target.value)} />
-        </Field>
-        <Button
-          className="w-fit"
-          disabled={pending}
-          onClick={() =>
-            start(async () => {
-              const r = await saveOrgAction({ orgName: name, orgAddress: address });
-              if (r.ok) toast.success(r.message);
-                  else toast.error(r.error);
-            })
-          }
-        >
-          Save
-        </Button>
       </CardContent>
     </Card>
   );

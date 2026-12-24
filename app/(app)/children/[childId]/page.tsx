@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Pencil } from "lucide-react";
 import { db } from "@/lib/db";
+import { getOrg } from "@/lib/org";
+import { signedFormsWhere } from "@/lib/org-forms";
 import { requireApproved } from "@/lib/auth/dal";
 import { getChildOr404 } from "@/lib/authz";
 import { storageDriverName } from "@/lib/storage";
@@ -35,6 +37,7 @@ export default async function ChildPage({
   searchParams: Promise<{ tab?: string; created?: string }>;
 }) {
   const user = await requireApproved();
+  const { childIdLabel } = await getOrg();
   const { childId } = await params;
   const { tab: tabParam, created } = await searchParams;
   const child = await getChildOr404(user, childId);
@@ -54,7 +57,7 @@ export default async function ChildPage({
         }
         description={
           <>
-            NYC ID {child.nycId} · DOB {formatDateUS(child.dob)}
+            {childIdLabel} {child.nycId} · DOB {formatDateUS(child.dob)}
             {mandateLabel(child) && <> · {mandateLabel(child)}</>}
             {teacher && <> · Teacher: {teacher.name}</>}
           </>
@@ -88,6 +91,7 @@ export default async function ChildPage({
 }
 
 async function DetailsTab({ childId, canEdit, isAdmin }: { childId: string; canEdit: boolean; isAdmin: boolean }) {
+  const { childIdLabel } = await getOrg();
   const child = await db.child.findUniqueOrThrow({
     where: { id: childId },
     include: {
@@ -102,7 +106,7 @@ async function DetailsTab({ childId, canEdit, isAdmin }: { childId: string; canE
     : [];
   const rows: [string, string][] = [
     ["Name", fullName(child)],
-    ["NYC ID #", child.nycId],
+    [`${childIdLabel} #`, child.nycId],
     ["Date of birth", formatDateUS(child.dob)],
     ["Site / location", child.site || "—"],
     ["IEP mandate", mandateLabel(child) || "—"],
@@ -193,24 +197,23 @@ async function DocumentsTab({ childId, canEdit }: { childId: string; canEdit: bo
     include: { uploadedBy: { select: { name: true } } },
   });
   const driver = storageDriverName();
-  const consents = docs.filter((d) => d.category === "PULL_OUT_CONSENT");
-  const others = docs.filter((d) => d.category !== "PULL_OUT_CONSENT");
+  const forms = await db.orgDocument.findMany({ where: signedFormsWhere("CHILD", { signedForChildren: { some: { childId } } }), orderBy: { name: "asc" } });
+  const others = docs.filter((d) => !d.orgFormId);
   return (
     <div className="flex flex-col gap-4">
-      <SignedFormCard
-        target={{ kind: "pull-out-consent", childId }}
-        title="Signed pull-out consent"
-        description="The Child Care Site Pull-Out Consent, signed by the parent and the site director. Only needed if this child is taken out of the classroom."
-        canEdit={canEdit}
-        driver={driver}
-        files={consents.map((d) => ({
-          id: d.id,
-          fileName: d.fileName,
-          sizeBytes: d.sizeBytes,
-          createdAt: d.createdAt.toISOString(),
-          uploadedBy: d.uploadedBy.name,
-        }))}
-      />
+      {forms.map((form) => (
+        <SignedFormCard
+          key={form.id}
+          target={{ kind: "child", childId }}
+          form={{ id: form.id, name: form.name, description: form.description, hasBlank: !!form.storageKey }}
+          canUpload={form.collectSigned}
+          canEdit={canEdit}
+          driver={driver}
+          files={docs
+            .filter((d) => d.orgFormId === form.id)
+            .map((d) => ({ id: d.id, fileName: d.fileName, sizeBytes: d.sizeBytes, createdAt: d.createdAt.toISOString(), uploadedBy: d.uploadedBy.name }))}
+        />
+      ))}
       <DocumentsPanel
         childId={childId}
         canEdit={canEdit}

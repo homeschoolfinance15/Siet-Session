@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { getOrg } from "@/lib/org";
 import { requireApproved } from "@/lib/auth/dal";
 import { audit } from "@/lib/audit";
 import { canEditSession, findChildForUser, findSessionForUser } from "@/lib/authz";
@@ -19,7 +20,7 @@ export async function createSessionAction(childId: string, _prev: FormState, fd:
   if (!child || child.teacherId !== user.id) return { error: "Only the child's teacher can log sessions." };
   if (child.archivedAt) return { error: "This child is archived. Restore them first." };
   if (await needsFirstAttendForm(child.id)) {
-    return { error: "Submit the first attend form for this child before starting session notes." };
+    return { error: `${(await getOrg()).firstAttendName}: submit it for this child before starting session notes.` };
   }
   const values = formToObject(fd, ["sessionDate", "startTime", "endTime", "site"]);
   const parsed = sessionHeaderSchema.safeParse(values);

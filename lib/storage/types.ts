@@ -26,6 +26,8 @@ export const storagePaths = {
     `children/${childId}/sessions/${sessionDateISO}_${startTime.replace(":", "")}_${sessionId}`,
   signatureForSession: (folder: string, version: number) => `${folder}/signature_v${version}.png`,
   pdfForSession: (folder: string, version: number) => `${folder}/note_v${version}.pdf`,
+  /** Files the organization uploads in Settings (blank forms, its invoice) */
+  orgDocumentPrefix: "organization/documents/",
   defaultSignature: (userId: string) => `users/${userId}/default-signature-${Date.now()}.png`,
 };
 

@@ -4,6 +4,7 @@ import { getClientIp } from "@/lib/request";
 import { rateLimit } from "@/lib/rateLimit";
 import { findShareLink, shareLinkState } from "@/lib/share/links";
 import { serveStoredFile } from "@/lib/storage/serve";
+import { getOrg } from "@/lib/org";
 import { noteDownloadName } from "@/lib/pdf/note-file";
 
 /** Public, token-authorized PDF access. Every access is counted and audited. */
@@ -27,7 +28,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ token: string }
     ip,
   });
   const res = await serveStoredFile(link.session.pdfKey, {
-    fileName: noteDownloadName(link.session),
+    fileName: noteDownloadName(link.session, (await getOrg()).staffTerm),
     contentType: "application/pdf",
     disposition: download ? "attachment" : "inline",
     trusted: true,

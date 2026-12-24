@@ -55,12 +55,12 @@ describe.skipIf(!hasDb)("first attend form (integration)", async () => {
   it("blocks new sessions until the form is submitted", async () => {
     const child = await makeChild("New");
     as("teacherA");
-    expect((await start(child.id)).error).toMatch(/first attend form/);
+    expect((await start(child.id)).error).toMatch(/First attend form/);
     expect(await sessions(child.id)).toBe(0);
 
     expect((await submit(child.id, "")).fieldErrors?.firstSessionDate).toBeTruthy();
     expect((await submit(child.id, "2999-01-01")).fieldErrors?.firstSessionDate).toBeTruthy();
-    expect((await start(child.id)).error).toMatch(/first attend form/);
+    expect((await start(child.id)).error).toMatch(/First attend form/);
 
     expect(await submit(child.id, "2026-11-02")).toMatchObject({ ok: true });
     await expect(start(child.id)).rejects.toThrow("NEXT_REDIRECT");

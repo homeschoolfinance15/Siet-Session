@@ -1,5 +1,7 @@
+"use client";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { useOrg } from "@/components/org-provider";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatDateUS, mandateLabel, type Mandate } from "@/lib/utils";
@@ -17,6 +19,7 @@ export function ChildCard({
     draftCount: number;
   } & Mandate;
 }) {
+  const { childIdLabel } = useOrg();
   return (
     <Link href={`/children/${child.id}`} className="group block focus-visible:outline-none">
       <Card className="flex items-center gap-3 p-4 transition-colors group-hover:border-primary/40 group-focus-visible:ring-2 group-focus-visible:ring-ring">
@@ -32,7 +35,7 @@ export function ChildCard({
             {child.draftCount > 0 && <Badge variant="draft">{child.draftCount} draft{child.draftCount > 1 ? "s" : ""}</Badge>}
           </div>
           <p className="truncate text-xs text-muted-foreground">
-            NYC ID {child.nycId}
+            {childIdLabel} {child.nycId}
             {mandateLabel(child) ? ` · ${mandateLabel(child)}` : ""}
           </p>
           <p className="truncate text-xs text-muted-foreground">

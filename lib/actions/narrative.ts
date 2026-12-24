@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
+import { getOrg } from "@/lib/org";
 import { requireApproved, type CurrentUser } from "@/lib/auth/dal";
 import { audit } from "@/lib/audit";
 import { findSessionForUser } from "@/lib/authz";
@@ -30,7 +31,7 @@ export async function buildSessionNarrativeAction(sessionId: string): Promise<Re
   const { s } = e;
   const child = await db.child.findUniqueOrThrow({ where: { id: s.childId }, select: { firstName: true } });
   const note = upgradeDraftNote(coerceSessionNote(s.formData));
-  const text = generateNarrative(note, { childName: child.firstName, minutes: durationMinutes(s.startTime, s.endTime) });
+  const text = generateNarrative(note, { childName: child.firstName, minutes: durationMinutes(s.startTime, s.endTime), staffTerm: (await getOrg()).staffTerm });
   return { ok: true, text, thin: !hasNarrativeContent(note) };
 }
 

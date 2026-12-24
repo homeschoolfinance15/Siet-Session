@@ -4,6 +4,7 @@ import { CalendarDays, ChevronRight } from "lucide-react";
 import { db } from "@/lib/db";
 import type { CurrentUser } from "@/lib/auth/dal";
 import { sessionScope } from "@/lib/authz";
+import { getOrg } from "@/lib/org";
 import { firstAttendStatus } from "@/lib/first-attend";
 import { EmptyState } from "@/components/layout/page-header";
 import { SessionStatusBadge } from "@/components/admin/status-badge";
@@ -32,24 +33,28 @@ export async function SessionsTab({ user, child }: { user: CurrentUser; child: C
     },
   });
   const firstAttend = await firstAttendStatus(child.id);
+  const { firstAttendName } = await getOrg();
   const isTeacher = child.teacherId === user.id && !child.archivedAt;
   const canCreate = isTeacher && !firstAttend.required;
   return (
     <div className="flex flex-col gap-3">
-      <FirstAttendCard
-        childId={child.id}
-        childName={fullName(child)}
-        canEdit={(isTeacher || user.role === "ADMIN") && !child.archivedAt}
-        required={firstAttend.required}
-        suggestedDate={toISODate(firstAttend.earliestSession)}
-        form={
-          firstAttend.form && {
-            date: toISODate(firstAttend.form.firstSessionDate),
-            submittedBy: firstAttend.form.submittedBy?.name ?? null,
-            submittedAt: firstAttend.form.createdAt.toISOString(),
+      {firstAttend.used && (
+        <FirstAttendCard
+          title={firstAttendName}
+          childId={child.id}
+          childName={fullName(child)}
+          canEdit={(isTeacher || user.role === "ADMIN") && !child.archivedAt}
+          required={firstAttend.required}
+          suggestedDate={toISODate(firstAttend.earliestSession)}
+          form={
+            firstAttend.form && {
+              date: toISODate(firstAttend.form.firstSessionDate),
+              submittedBy: firstAttend.form.submittedBy?.name ?? null,
+              submittedAt: firstAttend.form.createdAt.toISOString(),
+            }
           }
-        }
-      />
+        />
+      )}
       {canCreate && (
         <div className="flex justify-end">
           <NewSessionDialog childId={child.id} childName={fullName(child)} defaultSite={child.site ?? ""} mandateMinutes={child.mandateMinutes} />
@@ -58,7 +63,7 @@ export async function SessionsTab({ user, child }: { user: CurrentUser; child: C
       <ServiceFormCard childId={child.id} options={servicePeriodOptions(sessions)} />
       {sessions.length === 0 ? (
         <EmptyState icon={<CalendarDays className="size-6" />} title="No sessions yet">
-          {canCreate ? "Tap “New session” after you see the child." : isTeacher ? "Submit the first attend form above to start session notes." : null}
+          {canCreate ? "Tap “New session” after you see the child." : isTeacher ? `Submit the form above (${firstAttendName}) to start session notes.` : null}
         </EmptyState>
       ) : (
         <ul className="flex flex-col gap-2">

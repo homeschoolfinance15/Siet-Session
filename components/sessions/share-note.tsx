@@ -9,6 +9,7 @@ import { NativeSelect } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { createShareLinkAction, logNativeShareAction, revokeShareLinkAction } from "@/lib/actions/share";
+import { useOrg } from "@/components/org-provider";
 import { formatDateTime } from "@/lib/utils";
 
 export type ShareLinkRow = {
@@ -51,6 +52,7 @@ export function ShareNote({
   links: ShareLinkRow[];
   canCreate: boolean;
 }) {
+  const { staffTerm, timeZone } = useOrg();
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [days, setDays] = React.useState("7");
@@ -107,7 +109,7 @@ export function ShareNote({
 
   const mailto = created
     ? `mailto:?subject=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(
-        `Here is the signed SEIT session note:\n\n${created.url}\n\nThis private link expires ${formatDateTime(created.expiresAt)}.`,
+        `Here is the signed ${staffTerm} session note:\n\n${created.url}\n\nThis private link expires ${formatDateTime(created.expiresAt, timeZone)}.`,
       )}`
     : "";
 
@@ -160,7 +162,7 @@ export function ShareNote({
                 <div className="flex flex-col gap-2">
                   <Input readOnly value={created.url} aria-label="Share link" onFocus={(e) => e.currentTarget.select()} />
                   <p className="text-xs text-muted-foreground">
-                    Expires {formatDateTime(created.expiresAt)}. Anyone with the link can open the PDF until then. This is the only time the
+                    Expires {formatDateTime(created.expiresAt, timeZone)}. Anyone with the link can open the PDF until then. This is the only time the
                     full link is shown.
                   </p>
                   <div className="grid grid-cols-2 gap-2">
@@ -194,8 +196,8 @@ export function ShareNote({
                           <span className="truncate text-muted-foreground">by {l.createdBy}</span>
                         </p>
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                          Created {formatDateTime(l.createdAt)} · {state === "active" ? "expires" : state === "expired" ? "expired" : "revoked"}{" "}
-                          {formatDateTime(state === "revoked" ? l.revokedAt! : l.expiresAt)} · opened {l.accessCount}×
+                          Created {formatDateTime(l.createdAt, timeZone)} · {state === "active" ? "expires" : state === "expired" ? "expired" : "revoked"}{" "}
+                          {formatDateTime(state === "revoked" ? l.revokedAt! : l.expiresAt, timeZone)} · opened {l.accessCount}×
                         </p>
                       </div>
                       {state === "active" && (

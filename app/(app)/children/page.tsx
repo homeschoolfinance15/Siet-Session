@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Plus, Users } from "lucide-react";
 import { db } from "@/lib/db";
+import { getOrg } from "@/lib/org";
 import { requireApproved } from "@/lib/auth/dal";
 import { childScope } from "@/lib/authz";
 import { PageHeader, EmptyState } from "@/components/layout/page-header";
@@ -12,6 +13,7 @@ export const metadata = { title: "Children" };
 
 export default async function ChildrenPage({ searchParams }: { searchParams: Promise<{ archived?: string; q?: string }> }) {
   const user = await requireApproved();
+  const { childIdLabel } = await getOrg();
   const { archived, q } = await searchParams;
   const showArchived = archived === "1";
   const children = await db.child.findMany({
@@ -68,7 +70,7 @@ export default async function ChildrenPage({ searchParams }: { searchParams: Pro
         </Link>
         <form className="ml-auto w-full sm:w-64">
           {showArchived && <input type="hidden" name="archived" value="1" />}
-          <input name="q" defaultValue={q} placeholder="Search name or NYC ID" aria-label="Search children" className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm" />
+          <input name="q" defaultValue={q} placeholder={`Search name or ${childIdLabel}`} aria-label="Search children" className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm" />
         </form>
       </div>
       {children.length === 0 ? (
