@@ -1,7 +1,7 @@
 import "server-only";
 import type { Child, ChildGoal, Session } from "@prisma/client";
 import type { SessionNote } from "@/lib/schema/sessionNote";
-import { durationMinutes, mandateLabel, toISODate } from "@/lib/utils";
+import { durationMinutes, mandateLabel, toISODate, type Mandate } from "@/lib/utils";
 import { redactChildIdentifiers } from "./redact";
 import type { ParseContext } from "./prompts";
 
@@ -17,7 +17,7 @@ export function childRedactionInfo(child: ChildIds) {
  */
 export function buildParseContext(
   s: Pick<Session, "sessionDate" | "startTime" | "endTime">,
-  child: ChildIds & Pick<Child, "mandateFrequency" | "mandateMinutes">,
+  child: ChildIds & Mandate,
   goals: Pick<ChildGoal, "id" | "area" | "text" | "active">[],
 ): ParseContext {
   const ids = childRedactionInfo(child);
@@ -26,7 +26,7 @@ export function buildParseContext(
     startTime: s.startTime,
     endTime: s.endTime,
     durationMinutes: durationMinutes(s.startTime, s.endTime),
-    mandate: mandateLabel(child.mandateFrequency, child.mandateMinutes) || null,
+    mandate: mandateLabel(child) || null,
     goals: goals.filter((g) => g.active).map((g) => ({ id: g.id, area: g.area, text: redactChildIdentifiers(g.text, ids) })),
   };
 }

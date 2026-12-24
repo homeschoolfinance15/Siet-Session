@@ -88,6 +88,8 @@ export default async function ChildrenPage({ searchParams }: { searchParams: Pro
                 site: c.site,
                 mandateFrequency: c.mandateFrequency,
                 mandateMinutes: c.mandateMinutes,
+                indirectFrequency: c.indirectFrequency,
+                indirectMinutes: c.indirectMinutes,
                 lastSessionDate: c.sessions[0]?.sessionDate ?? null,
                 draftCount: c._count.sessions,
               }}

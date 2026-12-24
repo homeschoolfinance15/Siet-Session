@@ -4,9 +4,10 @@ import { apiRequireAdmin, authErrorResponse } from "@/lib/auth/dal";
 import { audit } from "@/lib/audit";
 import { storage } from "@/lib/storage";
 import { noteDownloadName } from "@/lib/pdf/note-file";
+import { coerceSessionNote } from "@/lib/schema/sessionNote";
 import { sessionFilterWhere, type SessionFilterParams } from "@/lib/admin/session-filters";
 import { enforceRateLimit, RateLimitError } from "@/lib/rateLimit";
-import { slugifyFilePart, todayISO, toISODate } from "@/lib/utils";
+import { durationMinutes, slugifyFilePart, todayISO, toISODate } from "@/lib/utils";
 
 export const maxDuration = 300;
 const MAX_FILES = 2000;
@@ -42,6 +43,7 @@ export async function GET(req: Request) {
         sessionDate: true,
         startTime: true,
         endTime: true,
+        formData: true,
         signedAt: true,
         signedName: true,
         pdfKey: true,
@@ -62,7 +64,7 @@ export async function GET(req: Request) {
     const missing: string[] = [];
     async function* entries() {
       const rows: string[] = [
-        ["file", "child_last", "child_first", "nyc_id", "session_date", "start", "end", "teacher", "signed_by", "signed_at", "version", "superseded", "sha256"]
+        ["file", "child_last", "child_first", "nyc_id", "session_date", "start", "end", "type", "hours", "teacher", "signed_by", "signed_at", "version", "superseded", "sha256"]
           .map(csvCell)
           .join(","),
       ];
@@ -74,8 +76,11 @@ export async function GET(req: Request) {
           missing.push(name);
           continue;
         }
+        // Superseded versions get no hours, so adding up the column never counts a session twice.
+        const minutes = s.supersededAt ? null : durationMinutes(s.startTime, s.endTime);
+        const hours = minutes == null ? null : Math.round((minutes / 60) * 100) / 100;
         rows.push(
-          [name, s.child.lastName, s.child.firstName, s.child.nycId, toISODate(s.sessionDate), s.startTime, s.endTime, s.teacher.name, s.signedName, s.signedAt?.toISOString(), s.version, s.supersededAt ? "yes" : "no", s.pdfSha256]
+          [name, s.child.lastName, s.child.firstName, s.child.nycId, toISODate(s.sessionDate), s.startTime, s.endTime, coerceSessionNote(s.formData).session_type, hours, s.teacher.name, s.signedName, s.signedAt?.toISOString(), s.version, s.supersededAt ? "yes" : "no", s.pdfSha256]
             .map(csvCell)
             .join(","),
         );

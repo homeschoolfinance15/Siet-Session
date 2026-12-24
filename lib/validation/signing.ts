@@ -5,6 +5,8 @@ export type SessionHeader = {
   startTime: string;
   endTime: string;
   mandateMinutes: number | null;
+  /** Used instead of mandateMinutes for indirect sessions, when the child has an indirect mandate. */
+  indirectMinutes?: number | null;
 };
 
 export type SigningCheck = {
@@ -91,12 +93,13 @@ export function validateForSigning(note: SessionNote, header: SessionHeader): Si
   if (!note.support_given.degree) {
     warnings.push({ path: "support_given.degree", message: "Support degree isn't selected." });
   }
-  if (start != null && end != null && end > start && header.mandateMinutes && !note.session_shortened.is_shortened) {
+  const mandateMinutes = (note.session_type === "indirect" && header.indirectMinutes) || header.mandateMinutes;
+  if (start != null && end != null && end > start && mandateMinutes && !note.session_shortened.is_shortened) {
     const dur = end - start;
-    if (dur !== header.mandateMinutes) {
+    if (dur !== mandateMinutes) {
       warnings.push({
         path: "session_shortened.is_shortened",
-        message: `Session length is ${dur} min but the IEP mandate is ${header.mandateMinutes} min, and "Session shortened" isn't checked.`,
+        message: `Session length is ${dur} min but the IEP mandate is ${mandateMinutes} min, and "Session shortened" isn't checked.`,
       });
     }
   }

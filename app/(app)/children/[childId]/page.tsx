@@ -54,7 +54,7 @@ export default async function ChildPage({
         description={
           <>
             NYC ID {child.nycId} · DOB {formatDateUS(child.dob)}
-            {(child.mandateFrequency || child.mandateMinutes) && <> · {mandateLabel(child.mandateFrequency, child.mandateMinutes)}</>}
+            {mandateLabel(child) && <> · {mandateLabel(child)}</>}
             {teacher && <> · Teacher: {teacher.name}</>}
           </>
         }
@@ -104,7 +104,7 @@ async function DetailsTab({ childId, canEdit, isAdmin }: { childId: string; canE
     ["NYC ID #", child.nycId],
     ["Date of birth", formatDateUS(child.dob)],
     ["Site / location", child.site || "—"],
-    ["IEP mandate", mandateLabel(child.mandateFrequency, child.mandateMinutes) || "—"],
+    ["IEP mandate", mandateLabel(child) || "—"],
   ];
   return (
     <div className="flex flex-col gap-4">

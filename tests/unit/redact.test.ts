@@ -27,7 +27,7 @@ describe("AI parse context", () => {
     const goals = [{ id: "g1", area: "communication_language" as const, text: "Dina will use 2-word phrases", active: true }];
     const ctx = buildParseContext(
       { startTime: "09:00", endTime: "09:30", sessionDate: new Date("2026-11-02T00:00:00Z") },
-      { firstName: "Dina", lastName: "Rosen", nycId: "123456789", dob: new Date("2021-05-06T00:00:00Z"), mandateFrequency: 3, mandateMinutes: 30 },
+      { firstName: "Dina", lastName: "Rosen", nycId: "123456789", dob: new Date("2021-05-06T00:00:00Z"), mandateFrequency: 3, mandateMinutes: 30, indirectFrequency: null, indirectMinutes: null },
       goals,
     );
     const json = JSON.stringify(ctx);

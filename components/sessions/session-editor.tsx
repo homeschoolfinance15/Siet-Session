@@ -57,6 +57,7 @@ export type EditorHeader = {
   startTime: string;
   endTime: string;
   mandateMinutes: number | null;
+  indirectMinutes: number | null;
 };
 
 export type ChildGoalOption = { id: string; area: (typeof GOAL_AREAS)[number]; text: string };
@@ -254,8 +255,8 @@ export function SessionEditor({
   }, [readOnly, save]);
 
   const check: SigningCheck | null = React.useMemo(
-    () => (signAttempted ? validateForSigning(note, { startTime: header.startTime, endTime: header.endTime, mandateMinutes: header.mandateMinutes }) : null),
-    [signAttempted, note, header.startTime, header.endTime, header.mandateMinutes],
+    () => (signAttempted ? validateForSigning(note, { startTime: header.startTime, endTime: header.endTime, mandateMinutes: header.mandateMinutes, indirectMinutes: header.indirectMinutes }) : null),
+    [signAttempted, note, header.startTime, header.endTime, header.mandateMinutes, header.indirectMinutes],
   );
 
   const update = React.useCallback((path: string, value: unknown) => {

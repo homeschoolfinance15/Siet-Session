@@ -130,8 +130,12 @@ model Child {
   nycId            String
   dob              DateTime  @db.Date
   site             String?
-  mandateFrequency Int?
-  mandateMinutes   Int?
+  /// Direct mandate: times per week (halves allowed) x minutes each
+  mandateFrequency  Float?
+  mandateMinutes    Int?
+  /// Indirect mandate, same shape; null when the child has none (most don't)
+  indirectFrequency Float?
+  indirectMinutes   Int?
   notes            String?
   archivedAt       DateTime?
   createdAt        DateTime  @default(now())

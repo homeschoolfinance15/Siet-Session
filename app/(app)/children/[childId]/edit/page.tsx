@@ -35,6 +35,8 @@ export default async function EditChildPage({ params }: { params: Promise<{ chil
               site: child.site ?? "",
               mandateFrequency: child.mandateFrequency?.toString() ?? "",
               mandateMinutes: child.mandateMinutes?.toString() ?? "",
+              indirectFrequency: child.indirectFrequency?.toString() ?? "",
+              indirectMinutes: child.indirectMinutes?.toString() ?? "",
               notes: child.notes ?? "",
             }}
           />

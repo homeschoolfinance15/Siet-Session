@@ -117,6 +117,8 @@ export default async function SessionPage({ params }: { params: Promise<{ sessio
             endTime: s.endTime,
             mandateFrequency: s.child.mandateFrequency,
             mandateMinutes: s.child.mandateMinutes,
+            indirectFrequency: s.child.indirectFrequency,
+            indirectMinutes: s.child.indirectMinutes,
           }}
           canEditChild={editable}
           editSlot={
@@ -152,7 +154,7 @@ export default async function SessionPage({ params }: { params: Promise<{ sessio
           initialNote={note}
           initialAiFilled={aiFilled}
           serverUpdatedAt={s.updatedAt.toISOString()}
-          header={{ startTime: s.startTime, endTime: s.endTime, mandateMinutes: s.child.mandateMinutes }}
+          header={{ startTime: s.startTime, endTime: s.endTime, mandateMinutes: s.child.mandateMinutes, indirectMinutes: s.child.indirectMinutes }}
           goals={s.child.goals.map((g) => ({ id: g.id, area: g.area, text: g.text }))}
           readOnly={!editable}
           signer={

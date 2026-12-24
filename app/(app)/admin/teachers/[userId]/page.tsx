@@ -141,7 +141,7 @@ export default async function TeacherDetailPage({ params }: { params: Promise<{ 
                     <Link href={`/children/${c.id}`} className="block rounded-lg border p-3 hover:bg-accent">
                       <p className="font-medium text-primary">{fullName(c)}</p>
                       <p className="text-xs text-muted-foreground">
-                        NYC ID {c.nycId} · {mandateLabel(c.mandateFrequency, c.mandateMinutes)}
+                        NYC ID {c.nycId} · {mandateLabel(c)}
                       </p>
                     </Link>
                   </li>

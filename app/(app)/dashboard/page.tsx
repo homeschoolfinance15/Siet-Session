@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChildCard } from "@/components/children/child-card";
 import { SessionQuickActions } from "@/components/sessions/session-quick-actions";
-import { formatDateTime, formatDateUS, formatTime12, fromISODate, fullName, todayISO } from "@/lib/utils";
+import { coerceSessionNote } from "@/lib/schema/sessionNote";
+import { durationMinutes, formatDateTime, formatDateUS, formatHours, formatTime12, fromISODate, fullName, todayISO, type Mandate } from "@/lib/utils";
 
 export const metadata = { title: "Dashboard" };
 
@@ -19,6 +20,34 @@ function weekBounds() {
   const sunday = new Date(monday);
   sunday.setUTCDate(monday.getUTCDate() + 6);
   return { monday, sunday };
+}
+
+/** Logged this week for one child: number of sessions, and minutes by type. */
+type WeekDone = { sessions: number; direct: number; indirect: number };
+
+function WeekProgress({ mandate: m, done }: { mandate: Mandate; done: WeekDone }) {
+  const parts: { text: string; met: boolean }[] = [];
+  const add = (label: string, minutes: number, target: number) =>
+    parts.push({ text: `${label}${Math.round((minutes / 60) * 100) / 100} of ${formatHours(target / 60)}`, met: minutes >= target });
+  if (m.mandateFrequency && m.mandateMinutes) {
+    add(m.indirectFrequency ? "direct " : "", done.direct, m.mandateFrequency * m.mandateMinutes);
+  } else if (m.mandateFrequency) {
+    // No minutes on file, so hours can't be worked out.
+    parts.push({ text: `${done.sessions} of ${m.mandateFrequency} session${m.mandateFrequency === 1 ? "" : "s"}`, met: done.sessions >= m.mandateFrequency });
+  }
+  if (m.indirectFrequency && m.indirectMinutes) add("indirect ", done.indirect, m.indirectFrequency * m.indirectMinutes);
+  if (!parts.length) return null;
+  return (
+    <p className="px-1 text-xs text-muted-foreground">
+      This week:{" "}
+      {parts.map((p, i) => (
+        <span key={p.text} className={p.met ? "text-signed-fg" : undefined}>
+          {i > 0 && " · "}
+          {p.text}
+        </span>
+      ))}
+    </p>
+  );
 }
 
 export default async function Dashboard() {
@@ -55,12 +84,18 @@ export default async function Dashboard() {
       include: { child: { select: { firstName: true, lastName: true } } },
     }),
   ]);
-  const weekCounts = await db.session.groupBy({
-    by: ["childId"],
+  const weekSessions = await db.session.findMany({
     where: { teacherId: u.id, archivedAt: null, supersededAt: null, sessionDate: { gte: monday, lte: sunday } },
-    _count: { _all: true },
+    select: { childId: true, startTime: true, endTime: true, formData: true },
   });
-  const weekMap = new Map(weekCounts.map((w) => [w.childId, w._count._all]));
+  const weekMap = new Map<string, WeekDone>();
+  for (const s of weekSessions) {
+    const done = weekMap.get(s.childId) ?? { sessions: 0, direct: 0, indirect: 0 };
+    const type = coerceSessionNote(s.formData).session_type === "indirect" ? "indirect" : "direct";
+    done.sessions += 1;
+    done[type] += Math.max(0, durationMinutes(s.startTime, s.endTime) ?? 0);
+    weekMap.set(s.childId, done);
+  }
 
   return (
     <>
@@ -120,7 +155,6 @@ export default async function Dashboard() {
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               {children.map((c) => {
-                const done = weekMap.get(c.id) ?? 0;
                 return (
                   <div key={c.id} className="flex flex-col gap-1">
                     <ChildCard
@@ -132,15 +166,13 @@ export default async function Dashboard() {
                         site: c.site,
                         mandateFrequency: c.mandateFrequency,
                         mandateMinutes: c.mandateMinutes,
+                        indirectFrequency: c.indirectFrequency,
+                        indirectMinutes: c.indirectMinutes,
                         lastSessionDate: c.sessions[0]?.sessionDate ?? null,
                         draftCount: c._count.sessions,
                       }}
                     />
-                    {c.mandateFrequency ? (
-                      <p className={`px-1 text-xs ${done >= c.mandateFrequency ? "text-signed-fg" : "text-muted-foreground"}`}>
-                        This week: {done} of {c.mandateFrequency} session{c.mandateFrequency === 1 ? "" : "s"}
-                      </p>
-                    ) : null}
+                    <WeekProgress mandate={c} done={weekMap.get(c.id) ?? { sessions: 0, direct: 0, indirect: 0 }} />
                   </div>
                 );
               })}

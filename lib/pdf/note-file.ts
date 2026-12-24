@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { coerceSessionNote } from "@/lib/schema/sessionNote";
-import { slugifyFilePart, toISODate } from "@/lib/utils";
+import { mandateForType, slugifyFilePart, toISODate } from "@/lib/utils";
 import type { NotePdfInput } from "./sessionNotePdf";
 
 /** `{LastName}_{FirstName}_SEIT_Note_{YYYY-MM-DD}_{HHmm}.pdf` (amendments get a `_v{n}` suffix). */
@@ -21,6 +21,7 @@ export async function loadNotePdfInput(sessionId: string, signature: NotePdfInpu
     where: { id: sessionId },
     include: { child: true, teacher: { select: { name: true } }, supersedes: { select: { signedAt: true } }, narrative: { select: { text: true } } },
   });
+  const note = coerceSessionNote(s.formData);
   const settings = await db.appSettings.findUnique({ where: { id: "singleton" } });
   return {
     org: { name: settings?.orgName || "Almond Tree NY Inc.", address: settings?.orgAddress || "263 Troy Ave, Brooklyn NY 11213" },
@@ -30,8 +31,8 @@ export async function loadNotePdfInput(sessionId: string, signature: NotePdfInpu
     sessionDate: toISODate(s.sessionDate),
     startTime: s.startTime,
     endTime: s.endTime,
-    mandate: { frequency: s.child.mandateFrequency, minutes: s.child.mandateMinutes },
-    note: coerceSessionNote(s.formData),
+    mandate: mandateForType(s.child, note.session_type),
+    note,
     narrative: s.narrative?.text ?? null,
     signature,
     version: s.version,

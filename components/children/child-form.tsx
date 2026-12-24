@@ -5,6 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { MandateRow } from "@/components/children/mandate-fields";
 import { SubmitButton } from "@/components/auth/submit-button";
 import { NativeSelect } from "@/components/ui/select";
 import type { FormState } from "@/lib/validation/auth";
@@ -18,6 +19,8 @@ type Values = {
   site?: string;
   mandateFrequency?: string;
   mandateMinutes?: string;
+  indirectFrequency?: string;
+  indirectMinutes?: string;
   notes?: string;
   teacherId?: string;
 };
@@ -98,39 +101,25 @@ export function ChildForm({
       <Field id="site" label="Site / location" hint="Default for new sessions. You can change it per session." error={fe.site}>
         <Input id="site" name="site" defaultValue={v.site} placeholder="e.g. Bright Start Preschool, Room 3" />
       </Field>
-      <fieldset className="flex flex-col gap-2">
+      <fieldset className="flex flex-col gap-4">
         <legend className="mb-1.5 text-sm font-medium">IEP mandate (freq × duration)</legend>
-        <div className="flex items-center gap-2">
-          <Input
-            id="mandateFrequency"
-            name="mandateFrequency"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={14}
-            defaultValue={v.mandateFrequency}
-            className="w-20 text-center"
-            aria-label="Sessions per week"
-            aria-invalid={!!fe.mandateFrequency}
-          />
-          <span className="text-sm text-muted-foreground">x</span>
-          <Input
-            id="mandateMinutes"
-            name="mandateMinutes"
-            type="number"
-            inputMode="numeric"
-            min={5}
-            max={600}
-            defaultValue={v.mandateMinutes}
-            className="w-24 text-center"
-            aria-label="Minutes per session"
-            aria-invalid={!!fe.mandateMinutes}
-          />
-          <span className="text-sm text-muted-foreground">min / wk</span>
-        </div>
-        {(fe.mandateFrequency || fe.mandateMinutes) && (
-          <p className="text-xs font-medium text-destructive">{fe.mandateFrequency?.[0] ?? fe.mandateMinutes?.[0]}</p>
-        )}
+        <MandateRow
+          title="Direct"
+          frequencyName="mandateFrequency"
+          minutesName="mandateMinutes"
+          initialFrequency={v.mandateFrequency ?? ""}
+          initialMinutes={v.mandateMinutes ?? ""}
+          error={fe.mandateFrequency?.[0] ?? fe.mandateMinutes?.[0]}
+        />
+        <MandateRow
+          title="Indirect"
+          frequencyName="indirectFrequency"
+          minutesName="indirectMinutes"
+          initialFrequency={v.indirectFrequency || "0"}
+          initialMinutes={v.indirectMinutes ?? ""}
+          error={fe.indirectFrequency?.[0] ?? fe.indirectMinutes?.[0]}
+        />
+        <p className="text-xs text-muted-foreground">Leave indirect at 0 if the child doesn&apos;t have it.</p>
       </fieldset>
       <Field id="notes" label="Notes" hint="Parent contact, schedule, etc." error={fe.notes}>
         <Textarea id="notes" name="notes" defaultValue={v.notes} rows={4} />
