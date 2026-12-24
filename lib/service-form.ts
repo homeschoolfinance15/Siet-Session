@@ -1,8 +1,5 @@
 import { formatDateUS, fromISODate, toISODate } from "@/lib/utils";
 
-/** Almond Tree's NYC Preschool Code, printed on the DOE SEIT Service Form. While null, a blank line is printed to fill in by hand. */
-export const NYC_PRESCHOOL_CODE: string | null = null;
-
 /** A printable stretch of sessions: a month ("2026-12") or a Monday–Sunday week (its Monday, "2026-12-21"). */
 export type ServicePeriod = { kind: "month" | "week"; value: string; from: string; to: string; label: string };
 

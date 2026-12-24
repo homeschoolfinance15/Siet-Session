@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
+import { getOrg } from "@/lib/org";
 import { requireApproved } from "@/lib/auth/dal";
 import { canEditSession, findSessionForUser } from "@/lib/authz";
 import { coerceSessionNote, upgradeDraftNote } from "@/lib/schema/sessionNote";
@@ -23,6 +24,7 @@ export const metadata = { title: "Session note" };
 
 export default async function SessionPage({ params }: { params: Promise<{ sessionId: string }> }) {
   const user = await requireApproved();
+  const org = await getOrg();
   const { sessionId } = await params;
   const s0 = await findSessionForUser(user, sessionId);
   if (!s0) notFound();
@@ -77,9 +79,9 @@ export default async function SessionPage({ params }: { params: Promise<{ sessio
             shareSlot={
               <ShareNote
                 sessionId={s.id}
-                fileName={noteDownloadName(s)}
-                title={`SEIT session note – ${fullName(s.child)} – ${formatDateUS(s.sessionDate)}`}
-                mailSubject={`SEIT session note – ${formatDateUS(s.sessionDate)}`}
+                fileName={noteDownloadName(s, org.staffTerm)}
+                title={`${org.staffTerm} session note – ${fullName(s.child)} – ${formatDateUS(s.sessionDate)}`}
+                mailSubject={`${org.staffTerm} session note – ${formatDateUS(s.sessionDate)}`}
                 canCreate={!s.supersededAt && !s.archivedAt}
                 links={s.shareLinks.map((l) => ({
                   id: l.id,

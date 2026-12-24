@@ -16,15 +16,17 @@ import { DOCUMENT_MAX_BYTES, SIGNED_FORM_CONTENT_TYPES, STORAGE_MESSAGE, storage
 import { formatBytes } from "@/lib/utils";
 
 type SignedForm = { id: string; fileName: string; sizeBytes: number; createdAt: string; uploadedBy: string };
-type Target = { kind: "pull-out-consent"; childId: string } | { kind: "responsibility-form"; userId: string };
+/** Whose signed copy it is */
+type Target = { kind: "child"; childId: string } | { kind: "teacher"; userId: string };
+type OrgForm = { id: string; name: string; description: string | null; hasBlank: boolean };
 
-function handlersFor(target: Target) {
-  if (target.kind === "pull-out-consent") {
+function handlersFor(target: Target, orgFormId: string) {
+  if (target.kind === "child") {
     const { childId } = target;
     return {
       prefix: storagePaths.documentPrefix(childId),
       payload: { kind: "document", childId } as const,
-      register: (f: { pathname: string; fileName: string }) => registerDocumentAction({ childId, category: "PULL_OUT_CONSENT", ...f }),
+      register: (f: { pathname: string; fileName: string }) => registerDocumentAction({ childId, category: "OTHER", orgFormId, ...f }),
       remove: deleteDocumentAction,
       fileUrl: (id: string) => `/api/files/documents/${id}`,
     };
@@ -33,30 +35,29 @@ function handlersFor(target: Target) {
   return {
     prefix: storagePaths.responsibilityFormPrefix(userId),
     payload: { kind: "responsibility-form", userId } as const,
-    register: (f: { pathname: string; fileName: string }) => registerResponsibilityFormAction({ userId, ...f }),
+    register: (f: { pathname: string; fileName: string }) => registerResponsibilityFormAction({ userId, orgFormId, ...f }),
     remove: deleteResponsibilityFormAction,
     fileUrl: (id: string) => `/api/files/responsibility-forms/${id}`,
   };
 }
 
-/** Upload, view and remove a signed paper form (PDF or photo). Shows whether one is on file. */
+/** One of the organization's forms: open the blank, and upload, view and remove signed copies (PDF or photo). */
 export function SignedFormCard({
-  id,
   className,
   target,
-  title,
-  description,
+  form,
   files,
   driver,
+  canUpload,
   canEdit,
 }: {
-  id?: string;
   className?: string;
   target: Target;
-  title: string;
-  description: string;
+  form: OrgForm;
   files: SignedForm[];
   driver: StorageDriverName | null;
+  /** The form still asks for signed copies */
+  canUpload: boolean;
   canEdit: boolean;
 }) {
   const router = useRouter();
@@ -64,8 +65,8 @@ export function SignedFormCard({
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const handlers = handlersFor(target);
-  const inputId = `${target.kind}-file`;
+  const handlers = handlersFor(target, form.id);
+  const inputId = `signed-${form.id}-file`;
 
   async function onUpload() {
     setError(null);
@@ -108,13 +109,18 @@ export function SignedFormCard({
   }
 
   return (
-    <Card id={id} className={className}>
+    <Card id={`form-${form.id}`} className={className}>
       <CardHeader>
         <CardTitle className="flex flex-wrap items-center gap-2">
-          {title}
-          <Badge variant={files.length ? "secondary" : "muted"}>{files.length ? "On file" : "Not uploaded"}</Badge>
+          {form.name}
+          <Badge variant={files.length ? "secondary" : "muted"}>{files.length ? "Signed copy on file" : "No signed copy yet"}</Badge>
         </CardTitle>
-        <CardDescription>{description}</CardDescription>
+        {form.description && <CardDescription>{form.description}</CardDescription>}
+        {form.hasBlank && (
+          <a href={`/api/files/org-documents/${form.id}`} target="_blank" rel="noopener" className="w-fit text-sm text-primary hover:underline">
+            Open the blank form
+          </a>
+        )}
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {files.length > 0 && (
@@ -151,8 +157,8 @@ export function SignedFormCard({
             ))}
           </ul>
         )}
-        {canEdit && !driver && <Alert variant="warning">{STORAGE_MESSAGE}</Alert>}
-        {canEdit && driver && (
+        {canUpload && canEdit && !driver && <Alert variant="warning">{STORAGE_MESSAGE}</Alert>}
+        {canUpload && canEdit && driver && (
           <div className="flex flex-col gap-3">
             <Field id={inputId} label={files.length ? "Add another signed copy" : "Signed form"} hint="PDF or photo, up to 20 MB." error={error}>
               <Input id={inputId} ref={fileRef} type="file" accept="application/pdf,image/*" className="h-auto py-2" />

@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { GOAL_AREAS } from "@/lib/schema/sessionNote";
-import { todayISO } from "@/lib/utils";
 
 const optionalInt = (min: number, max: number, msg: string) =>
   z
@@ -21,8 +20,8 @@ export const childSchema = z.object({
   nycId: z
     .string()
     .trim()
-    .min(1, "Enter the NYC ID #")
-    .max(20)
+    .min(1, "Enter the child's ID number")
+    .max(40)
     .regex(/^[A-Za-z0-9-]+$/, "Use letters and numbers only"),
   dob: z
     .string()
@@ -47,7 +46,7 @@ export const childSchema = z.object({
   .transform((d) => (d.indirectFrequency ? d : { ...d, indirectMinutes: null }));
 export type ChildInput = z.infer<typeof childSchema>;
 
-export const firstAttendSchema = z.object({
+export const firstAttendSchema = (today: string) => z.object({
   firstSessionDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Enter the date of the first session")
@@ -55,7 +54,7 @@ export const firstAttendSchema = z.object({
       const d = new Date(`${s}T00:00:00Z`);
       return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s && d.getUTCFullYear() >= 2000;
     }, "Enter a valid date")
-    .refine((s) => s <= todayISO(), "The first session date can't be in the future"),
+    .refine((s) => s <= today, "The first session date can't be in the future"),
 });
 
 export const goalSchema = z.object({
@@ -63,4 +62,4 @@ export const goalSchema = z.object({
   text: z.string().trim().min(3, "Enter the goal / objective").max(2000),
 });
 
-export const documentCategorySchema = z.enum(["IEP", "MANDATE", "EVALUATION", "PULL_OUT_CONSENT", "OTHER"]);
+export const documentCategorySchema = z.enum(["IEP", "MANDATE", "EVALUATION", "OTHER"]);

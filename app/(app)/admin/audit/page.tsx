@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { ChevronLeft, ChevronRight, Filter } from "lucide-react";
 import { db } from "@/lib/db";
+import { getOrg } from "@/lib/org";
 import { requireAdmin } from "@/lib/auth/dal";
 import { AUDIT_ACTIONS } from "@/lib/audit";
 import { PageHeader, EmptyState } from "@/components/layout/page-header";
@@ -27,6 +28,7 @@ function targetHref(type: string, id: string | null): string | null {
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<Params> }) {
   await requireAdmin();
+  const { timeZone } = await getOrg();
   const p = await searchParams;
   const page = Math.max(1, Number(p.page) || 1);
   const where: Prisma.AuditLogWhereInput = {};
@@ -133,7 +135,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
                 const meta = r.metadata && typeof r.metadata === "object" && Object.keys(r.metadata).length ? JSON.stringify(r.metadata, null, 1) : null;
                 return (
                   <tr key={r.id} className="align-top">
-                    <td className="whitespace-nowrap px-3 py-2 tabular-nums">{formatDateTime(r.createdAt)}</td>
+                    <td className="whitespace-nowrap px-3 py-2 tabular-nums">{formatDateTime(r.createdAt, timeZone)}</td>
                     <td className="px-3 py-2">
                       {r.actor ? (
                         <Link className="text-primary hover:underline" href={`/admin/audit?${qs({ actor: r.actor.id, page: undefined })}`}>

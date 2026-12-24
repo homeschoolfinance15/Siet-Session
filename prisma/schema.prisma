@@ -1,4 +1,4 @@
-// Almond Tree NY – SEIT Session Notes
+// SEIT Session Notes
 // Prisma schema (PostgreSQL)
 
 generator client {
@@ -75,6 +75,7 @@ model User {
   authSessions     AuthSession[]
   resetTokens      PasswordResetToken[]
   children         Child[]
+  orgDocuments     OrgDocument[]
   sessions         Session[]            @relation("SessionTeacher")
   signedSessions   Session[]            @relation("SessionSigner")
   documents        ChildDocument[]
@@ -193,12 +194,16 @@ model ChildDocument {
   mimeType     String
   sizeBytes    Int
   storageKey   String           @unique
+  /// The organization form this is a signed copy of
+  orgFormId    String?
+  orgForm      OrgDocument?     @relation(fields: [orgFormId], references: [id], onDelete: Restrict)
   createdAt    DateTime         @default(now())
 
   @@index([childId])
+  @@index([orgFormId])
 }
 
-/// Signed SEIT Responsibilities Form, kept on the teacher's account.
+/// A signed copy of a form each teacher signs (`orgForm`), such as the SEIT Responsibilities Form. Kept on the teacher's account.
 model ResponsibilityForm {
   id           String   @id @default(cuid())
   userId       String
@@ -209,9 +214,13 @@ model ResponsibilityForm {
   mimeType     String
   sizeBytes    Int
   storageKey   String   @unique
+  /// The organization form this is a signed copy of
+  orgFormId    String?
+  orgForm      OrgDocument?     @relation(fields: [orgFormId], references: [id], onDelete: Restrict)
   createdAt    DateTime @default(now())
 
   @@index([userId])
+  @@index([orgFormId])
 }
 
 model Session {
@@ -301,15 +310,85 @@ model ShareLink {
 }
 
 model AppSettings {
-  id                    String   @id @default("singleton")
+  id                    String       @id @default("singleton")
   geminiApiKeyEncrypted String?
   geminiApiKeyLast4     String?
   geminiModel           String?
-  orgName               String   @default("Almond Tree NY Inc.")
-  orgAddress            String   @default("263 Troy Ave, Brooklyn NY 11213")
-  keepAudio             Boolean  @default(false)
-  audioRetentionDays    Int      @default(30)
-  updatedAt             DateTime @updatedAt
+  orgName               String       @default("")
+  orgAddress            String       @default("")
+  /// Shown in the header, emails and on the phone's home screen
+  appName               String       @default("SEIT Notes")
+  /// "#rrggbb"; null = the standard navy
+  brandColor            String?
+  logoPng               Bytes?
+  logoUpdatedAt         DateTime?
+  /// Sender name on emails; null = the name in MAIL_FROM
+  mailFromName          String?
+  /// What the child's ID number is called ("NYC ID")
+  childIdLabel          String       @default("NYC ID")
+  /// What the organization calls its teachers ("SEIT")
+  staffTerm             String       @default("SEIT")
+  timeZone              String       @default("America/New_York")
+  firstAttendRule       FirstAttendRule @default(REQUIRED)
+  firstAttendName       String   @default("First attend form")
+  /// Printed on the standard DOE form; null = a blank line
+  preschoolCode         String?
+  /// The uploaded invoice in use; null = the standard DOE SEIT Service Form
+  invoiceTemplateId     String?      @unique
+  invoiceTemplate       OrgDocument? @relation(fields: [invoiceTemplateId], references: [id], onDelete: SetNull)
+  keepAudio             Boolean      @default(false)
+  audioRetentionDays    Int          @default(30)
+  updatedAt             DateTime     @updatedAt
+}
+
+/// What happens while a child has no first attend form.
+enum FirstAttendRule {
+  /// Session notes can't be started
+  REQUIRED
+  /// The form is shown, but nothing is blocked
+  REMINDER
+  OFF
+}
+
+enum OrgDocumentKind {
+  INVOICE
+  FORM
+}
+
+/// Who a blank form is for; groups the Forms page.
+enum OrgFormAudience {
+  CHILD
+  TEACHER
+  GENERAL
+}
+
+/// Set up in Settings: the organization's own invoice, or a form of its own. A form can have a blank copy
+/// to print, ask for a signed copy back, or both.
+model OrgDocument {
+  id           String          @id @default(cuid())
+  kind         OrgDocumentKind
+  name         String
+  description  String?
+  audience     OrgFormAudience @default(GENERAL)
+  /// Forms: a signed copy is uploaded for each child, or by each teacher (see `audience`)
+  collectSigned Boolean        @default(false)
+  /// The file is optional for a form that only collects signed copies
+  fileName     String?
+  mimeType     String?
+  sizeBytes    Int?
+  storageKey   String?         @unique
+  /// Invoices: where session data is printed (lib/invoice/layout.ts)
+  layout       Json?
+  uploadedById String?
+  uploadedBy   User?           @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  usedAsInvoice AppSettings?
+  signedForChildren  ChildDocument[]
+  signedByTeachers   ResponsibilityForm[]
+
+  @@index([kind])
 }
 
 model AuditLog {

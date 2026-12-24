@@ -34,7 +34,7 @@ export class AiError extends Error {
 export const DEFAULT_MODEL_FALLBACK = "gemini-flash-latest";
 
 export async function getAiConfig(): Promise<{ apiKey: string; model: string }> {
-  const s = await db.appSettings.findUnique({ where: { id: "singleton" } });
+  const s = await db.appSettings.findUnique({ where: { id: "singleton" }, omit: { logoPng: true } });
   if (mockEnabled()) return { apiKey: "mock", model: s?.geminiModel || "mock-gemini-flash" };
   if (!s?.geminiApiKeyEncrypted) throw new AiError("NO_KEY");
   let apiKey: string;

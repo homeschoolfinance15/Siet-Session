@@ -3,7 +3,7 @@
  * No child identifiers (name, NYC ID, DOB) are ever included — those come from the database.
  */
 
-export const PARSE_SYSTEM_INSTRUCTION = `You are filling out a SEIT (Special Education Itinerant Teacher) session note for Almond Tree NY from a teacher's own description of a session with a preschool child.
+export const PARSE_SYSTEM_INSTRUCTION = `You are filling out a SEIT (Special Education Itinerant Teacher) session note from a teacher's own description of a session with a preschool child.
 
 Rules:
 1. Only fill a field if the teacher's description supports it. If something is not mentioned, use null (or an empty array). NEVER guess or invent data, numbers, behaviors, people or events.

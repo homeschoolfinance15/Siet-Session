@@ -19,11 +19,12 @@ import { EditDocumentButton } from "./edit-document-button";
 const MAX = 20 * 1024 * 1024;
 const ACCEPT =
   "application/pdf,image/*,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-const CATEGORY_LABELS = { IEP: "IEP", MANDATE: "Mandate", EVALUATION: "Evaluation", PULL_OUT_CONSENT: "Signed pull-out consent", OTHER: "Other" } as const;
+const CATEGORY_LABELS = { IEP: "IEP", MANDATE: "Mandate", EVALUATION: "Evaluation", OTHER: "Other" } as const;
 
 type Doc = {
   id: string;
-  category: keyof typeof CATEGORY_LABELS;
+  /** PULL_OUT_CONSENT is no longer offered: signed forms are kept with the form they belong to. */
+  category: keyof typeof CATEGORY_LABELS | "PULL_OUT_CONSENT";
   label: string | null;
   fileName: string;
   mimeType: string;
@@ -127,7 +128,7 @@ export function DocumentsPanel({
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="secondary">{CATEGORY_LABELS[d.category]}</Badge>
+                      <Badge variant="secondary">{d.category === "PULL_OUT_CONSENT" ? "Signed form" : CATEGORY_LABELS[d.category]}</Badge>
                       <span className="truncate font-medium">{d.label || d.fileName}</span>
                     </div>
                     <p className="truncate text-xs text-muted-foreground">

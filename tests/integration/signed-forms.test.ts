@@ -21,13 +21,13 @@ describe.skipIf(!hasDb)("signed forms (integration)", async () => {
   const formRoute = await import("@/app/api/files/responsibility-forms/[formId]/route");
   const docRoute = await import("@/app/api/files/documents/[documentId]/route");
   const { registerDocumentAction } = await import("@/lib/actions/children");
-  const { updateDocumentAction } = await import("@/lib/actions/delete");
   const { registerResponsibilityFormAction, deleteResponsibilityFormAction } = await import("@/lib/actions/responsibility-forms");
 
   const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
   const tag = `f${Date.now()}`;
   type Key = "teacherA" | "teacherB" | "admin" | "pending";
   const tokens = {} as Record<Key, string>;
+  const orgForms = {} as Record<"child" | "teacher", string>;
   const ids = {} as Record<Key | "child", string>;
 
   async function makeUser(key: Key, role: "ADMIN" | "TEACHER", status: "APPROVED" | "PENDING" = "APPROVED") {
@@ -55,7 +55,7 @@ describe.skipIf(!hasDb)("signed forms (integration)", async () => {
     const res = await uploadForm(ids.teacherA);
     expect(res.status).toBe(200);
     const { pathname } = await res.json();
-    expect(await registerResponsibilityFormAction({ userId: ids.teacherA, pathname, fileName: "signed.pdf" })).toEqual({ ok: true });
+    expect(await registerResponsibilityFormAction({ userId: ids.teacherA, orgFormId: orgForms.teacher, pathname, fileName: "signed.pdf" })).toEqual({ ok: true });
     return db.responsibilityForm.findUniqueOrThrow({ where: { storageKey: pathname } });
   }
 
@@ -68,6 +68,8 @@ describe.skipIf(!hasDb)("signed forms (integration)", async () => {
       data: { teacherId: ids.teacherA, firstName: "Form", lastName: `Kid${tag}`, nycId: tag.slice(-9), dob: new Date("2021-01-01T00:00:00Z") },
     });
     ids.child = child.id;
+    orgForms.child = (await db.orgDocument.create({ data: { kind: "FORM", name: `Consent ${tag}`, audience: "CHILD", collectSigned: true } })).id;
+    orgForms.teacher = (await db.orgDocument.create({ data: { kind: "FORM", name: `Responsibilities ${tag}`, audience: "TEACHER", collectSigned: true } })).id;
   });
   beforeEach(() => as(null));
   afterAll(async () => {
@@ -93,8 +95,8 @@ describe.skipIf(!hasDb)("signed forms (integration)", async () => {
     as("teacherA");
     const { pathname } = await (await uploadForm(ids.teacherA)).json();
     as("teacherB");
-    expect(await registerResponsibilityFormAction({ userId: ids.teacherA, pathname, fileName: "x.pdf" })).toMatchObject({ ok: false });
-    expect(await registerResponsibilityFormAction({ userId: ids.teacherB, pathname, fileName: "x.pdf" })).toMatchObject({ ok: false });
+    expect(await registerResponsibilityFormAction({ userId: ids.teacherA, orgFormId: orgForms.teacher, pathname, fileName: "x.pdf" })).toMatchObject({ ok: false });
+    expect(await registerResponsibilityFormAction({ userId: ids.teacherB, orgFormId: orgForms.teacher, pathname, fileName: "x.pdf" })).toMatchObject({ ok: false });
     expect(await db.responsibilityForm.count({ where: { storageKey: pathname } })).toBe(0);
   });
 
@@ -126,7 +128,7 @@ describe.skipIf(!hasDb)("signed forms (integration)", async () => {
     expect((await upload(consentPath, payload)).status).toBe(404);
     as("teacherA");
     const { pathname } = await (await upload(consentPath, payload)).json();
-    const r = await registerDocumentAction({ childId: ids.child, pathname, fileName: "consent.pdf", category: "PULL_OUT_CONSENT" });
+    const r = await registerDocumentAction({ childId: ids.child, pathname, fileName: "consent.pdf", category: "OTHER", orgFormId: orgForms.child });
     expect(r).toMatchObject({ ok: true });
     as("teacherB");
     expect((await docRoute.GET(get(), params({ documentId: r.id! }))).status).toBe(404);
@@ -135,9 +137,9 @@ describe.skipIf(!hasDb)("signed forms (integration)", async () => {
 
     as("teacherA");
     const word = await (await upload(consentPath, payload, DOCX)).json();
-    expect(await registerDocumentAction({ childId: ids.child, pathname: word.pathname, fileName: "c.docx", category: "PULL_OUT_CONSENT" })).toMatchObject({ ok: false });
-    const word2 = await (await upload(consentPath, payload, DOCX)).json();
-    const other = await registerDocumentAction({ childId: ids.child, pathname: word2.pathname, fileName: "c.docx", category: "OTHER" });
-    expect(await updateDocumentAction(other.id!, { category: "PULL_OUT_CONSENT" })).toMatchObject({ ok: false });
+    expect(await registerDocumentAction({ childId: ids.child, pathname: word.pathname, fileName: "c.docx", category: "OTHER", orgFormId: orgForms.child })).toMatchObject({ ok: false });
+    // A form for teachers isn't one that is signed for a child.
+    const wrong = await (await upload(consentPath, payload)).json();
+    expect(await registerDocumentAction({ childId: ids.child, pathname: wrong.pathname, fileName: "c.pdf", category: "OTHER", orgFormId: orgForms.teacher })).toMatchObject({ ok: false });
   });
 });

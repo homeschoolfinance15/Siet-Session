@@ -3,6 +3,7 @@
  * The same form always gives the same text. The teacher reviews, edits and approves it; it's
  * stored with the session and printed as the last section of the note's PDF when signed.
  */
+import { DEFAULT_TERMS, withArticle } from "./org-defaults";
 import type { SessionNote } from "./schema/sessionNote";
 import {
   ACTIVITY_LABELS,
@@ -24,6 +25,8 @@ export type NarrativeContext = {
   childName?: string | null;
   /** Session length in minutes, from start and end time. */
   minutes?: number | null;
+  /** What the organization calls its teachers. Falls back to "SEIT". */
+  staffTerm?: string | null;
 };
 
 /** "a", "a and b", "a, b and c" */
@@ -67,7 +70,8 @@ export function generateNarrative(note: SessionNote, ctx: NarrativeContext = {})
 
   // ----- Session context -----
   const context: string[] = [];
-  let opening = `${Name} received a${note.session_type === "indirect" ? "n indirect" : note.session_type === "direct" ? " direct" : ""} SEIT session`;
+  const staff = clean(ctx.staffTerm) || DEFAULT_TERMS.staffTerm;
+  let opening = `${Name} received ${note.session_type ? `${note.session_type === "indirect" ? "an" : "a"} ${note.session_type} ${staff}` : withArticle(staff)} session`;
   if (note.format.type === "individual") opening += " on an individual basis";
   if (note.format.type === "group") opening += note.format.group_size ? ` in a group of ${note.format.group_size} children` : " in a small group";
   if (ctx.minutes && ctx.minutes > 0 && !note.session_shortened.is_shortened) opening += ` lasting ${ctx.minutes} minutes`;
@@ -122,7 +126,7 @@ export function generateNarrative(note: SessionNote, ctx: NarrativeContext = {})
         goalsPara.push(sentence(`${goal}, regression was noted`));
         break;
       default:
-        goalsPara.push(sentence(`The SEIT addressed the goal "${text}"`));
+        goalsPara.push(sentence(`The ${staff} addressed the goal "${text}"`));
     }
   }
   paragraphs.push(goalsPara);
@@ -130,7 +134,7 @@ export function generateNarrative(note: SessionNote, ctx: NarrativeContext = {})
   // ----- Strategies, support and outcome -----
   const supportPara: string[] = [];
   const strategies = withOther(note.strategies_used.selected, STRATEGY_LABELS, note.strategies_used.other_text);
-  if (strategies.length) supportPara.push(sentence(`The SEIT used ${joinList(strategies)} to support learning`));
+  if (strategies.length) supportPara.push(sentence(`The ${staff} used ${joinList(strategies)} to support learning`));
 
   const supportTypes = note.support_given.types.map((t) => lower(SUPPORT_TYPE_LABELS[t]));
   const degree = note.support_given.degree;
@@ -202,7 +206,7 @@ export function generateNarrative(note: SessionNote, ctx: NarrativeContext = {})
               ? `the ${lower(COLLAB_LOG_WITH_LABELS[e.with])}`
               : "the team";
     const goals = e.goals.map((g) => `"${clean(g.goal_text).replace(/[.\s]+$/, "")}"`);
-    collabPara.push(sentence(`The SEIT collaborated with ${who}${goals.length ? ` regarding the goal${goals.length > 1 ? "s" : ""} ${joinList(goals)}` : ""}`));
+    collabPara.push(sentence(`The ${staff} collaborated with ${who}${goals.length ? ` regarding the goal${goals.length > 1 ? "s" : ""} ${joinList(goals)}` : ""}`));
     if (clean(e.description)) collabPara.push(sentence(clean(e.description)));
   }
   paragraphs.push(collabPara);

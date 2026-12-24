@@ -11,7 +11,7 @@
   --card-foreground: oklch(0.21 0.03 264);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.21 0.03 264);
-  /* Almond Tree navy (matches the paper form headings) */
+  /* Standard navy; an organization's own color replaces it (app/layout.tsx) */
   --primary: oklch(0.36 0.1 266);
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.955 0.01 260);

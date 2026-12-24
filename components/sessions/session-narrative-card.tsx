@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Alert } from "@/components/ui/alert";
 import { buildSessionNarrativeAction, deleteSessionNarrativeAction, saveSessionNarrativeAction } from "@/lib/actions/narrative";
 import { flushDraft } from "@/lib/draft-flush";
+import { useOrg } from "@/components/org-provider";
 import { formatDateTime } from "@/lib/utils";
 
 type Mode = { kind: "view" } | { kind: "edit"; text: string; fresh: boolean; thin?: boolean };
@@ -28,6 +29,7 @@ export function SessionNarrativeCard({
   /** Signed notes: the narrative is in the signed PDF and can only change through an amendment. */
   signed?: boolean;
 }) {
+  const { timeZone } = useOrg();
   const router = useRouter();
   const [saved, setSaved] = React.useState(initial);
   const [mode, setMode] = React.useState<Mode>({ kind: "view" });
@@ -137,7 +139,7 @@ export function SessionNarrativeCard({
         <div className="flex flex-col gap-2">
           <p className="whitespace-pre-wrap text-sm leading-relaxed">{saved.text}</p>
           <p className="text-xs text-muted-foreground">
-            Saved {formatDateTime(new Date(saved.updatedAt))}
+            Saved {formatDateTime(new Date(saved.updatedAt), timeZone)}
             {saved.updatedBy ? ` by ${saved.updatedBy}` : ""}
           </p>
         </div>

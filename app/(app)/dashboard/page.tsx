@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CheckCircle2, ChevronRight, FilePen, FileText, Plus, Users } from "lucide-react";
 import { db } from "@/lib/db";
+import { getOrg } from "@/lib/org";
 import { requireApproved } from "@/lib/auth/dal";
 import { PageHeader, EmptyState } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -14,8 +15,8 @@ import { durationMinutes, formatDateTime, formatDateUS, formatHours, formatTime1
 
 export const metadata = { title: "Dashboard" };
 
-function weekBounds() {
-  const today = fromISODate(todayISO());
+function weekBounds(timeZone: string) {
+  const today = fromISODate(todayISO(timeZone));
   const monday = new Date(today);
   monday.setUTCDate(today.getUTCDate() - ((today.getUTCDay() + 6) % 7));
   const sunday = new Date(monday);
@@ -53,11 +54,12 @@ function WeekProgress({ mandate: m, done }: { mandate: Mandate; done: WeekDone }
 
 export default async function Dashboard() {
   const u = await requireApproved();
+  const { timeZone } = await getOrg();
   if (u.role === "ADMIN") {
     const hasChildren = await db.child.count({ where: { teacherId: u.id } });
     if (!hasChildren) redirect("/admin");
   }
-  const { monday, sunday } = weekBounds();
+  const { monday, sunday } = weekBounds(timeZone);
   const [children, drafts, recent] = await Promise.all([
     db.child.findMany({
       where: { teacherId: u.id, archivedAt: null },
@@ -89,7 +91,11 @@ export default async function Dashboard() {
     where: { teacherId: u.id, archivedAt: null, supersededAt: null, sessionDate: { gte: monday, lte: sunday } },
     select: { childId: true, startTime: true, endTime: true, formData: true },
   });
-  const needsResponsibilityForm = u.role === "TEACHER" && (await db.responsibilityForm.count({ where: { userId: u.id } })) === 0;
+  const formsToSign = await db.orgDocument.findMany({
+    where: { kind: "FORM", audience: "TEACHER", collectSigned: true, signedByTeachers: { none: { userId: u.id } } },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
   const weekMap = new Map<string, WeekDone>();
   for (const s of weekSessions) {
     const done = weekMap.get(s.childId) ?? { sessions: 0, direct: 0, indirect: 0 };
@@ -113,15 +119,15 @@ export default async function Dashboard() {
         }
       />
       <div className="flex flex-col gap-4">
-        {needsResponsibilityForm && (
-          <Alert variant="warning" className="items-center">
+        {formsToSign.map((f) => (
+          <Alert key={f.id} variant="warning" className="items-center">
             <FileText />
-            <p className="flex-1">Upload your signed SEIT Responsibilities Form.</p>
+            <p className="flex-1">Upload your signed {f.name}.</p>
             <Button asChild size="sm" variant="outline">
-              <Link href="/profile#responsibility-form">Upload</Link>
+              <Link href={`/profile#form-${f.id}`}>Upload</Link>
             </Button>
           </Alert>
-        )}
+        ))}
         {drafts.length > 0 && (
           <Card className="border-draft/50">
             <CardHeader>
@@ -205,7 +211,7 @@ export default async function Dashboard() {
                     <Link href={`/sessions/${s.id}`} className="min-w-0 flex-1">
                       <p className="font-medium">{fullName(s.child)}</p>
                       <p className="text-xs text-muted-foreground">
-                        Session {formatDateUS(s.sessionDate)} · signed {s.signedAt ? formatDateTime(s.signedAt) : ""}
+                        Session {formatDateUS(s.sessionDate)} · signed {s.signedAt ? formatDateTime(s.signedAt, timeZone) : ""}
                         {s.supersededAt ? " · superseded" : ""}
                       </p>
                     </Link>

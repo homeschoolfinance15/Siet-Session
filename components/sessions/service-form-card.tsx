@@ -3,12 +3,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
+import { db } from "@/lib/db";
+import { getOrg } from "@/lib/org";
 import type { PeriodOption, servicePeriodOptions } from "@/lib/service-form";
 
-/** Pick a month or a week and open the filled-in SEIT Service Form, ready to print. */
-export function ServiceFormCard({ childId, options }: { childId: string; options: ReturnType<typeof servicePeriodOptions> }) {
+/** Pick a month or a week and open the filled-in invoice, ready to print. */
+export async function ServiceFormCard({ childId, options }: { childId: string; options: ReturnType<typeof servicePeriodOptions> }) {
   const first = options.months.find((m) => m.signed > 0);
   if (!first) return null;
+  const { invoiceTemplateId } = await getOrg();
+  const own = invoiceTemplateId ? await db.orgDocument.findUnique({ where: { id: invoiceTemplateId }, select: { name: true } }) : null;
   const option = (o: PeriodOption) => (
     <option key={o.value} value={o.value} disabled={o.signed === 0}>
       {`${o.label} · ${o.signed} signed${o.unsigned ? `, ${o.unsigned} unsigned` : ""}`}
@@ -17,7 +21,7 @@ export function ServiceFormCard({ childId, options }: { childId: string; options
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Invoice (SEIT Service Form)</CardTitle>
+        <CardTitle>Invoice ({own?.name ?? "SEIT Service Form"})</CardTitle>
         <CardDescription>Lists every signed session in the month or week you choose, ready to print and sign by hand. Unsigned drafts are left out.</CardDescription>
       </CardHeader>
       <CardContent>

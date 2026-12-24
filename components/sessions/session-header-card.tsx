@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getOrg } from "@/lib/org";
 import { formatDateUS, formatTime12, durationMinutes, mandateLabel, type Mandate } from "@/lib/utils";
 
 export type HeaderInfo = {
@@ -22,15 +23,16 @@ function Cell({ label, children, id, wide }: { label: string; children: React.Re
   );
 }
 
-export function SessionHeaderCard({ h, editSlot, canEditChild }: { h: HeaderInfo; editSlot?: React.ReactNode; canEditChild?: boolean }) {
+export async function SessionHeaderCard({ h, editSlot, canEditChild }: { h: HeaderInfo; editSlot?: React.ReactNode; canEditChild?: boolean }) {
+  const { childIdLabel, staffTerm } = await getOrg();
   const dur = durationMinutes(h.startTime, h.endTime);
   return (
     <section aria-label="Session header" className="rounded-xl border bg-card p-4 shadow-sm">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
         <Cell label="Child name" wide>{h.childName}</Cell>
-        <Cell label="NYC ID #">{h.nycId}</Cell>
+        <Cell label={`${childIdLabel} #`}>{h.nycId}</Cell>
         <Cell label="Date of birth">{formatDateUS(h.dob)}</Cell>
-        <Cell label="SEIT name" wide>{h.seitName}</Cell>
+        <Cell label={`${staffTerm} name`} wide>{h.seitName}</Cell>
         <Cell label="Site / location">{h.site}</Cell>
         <Cell label="Session date">{formatDateUS(h.sessionDate)}</Cell>
         <Cell label="Start time" id="field-startTime">{formatTime12(h.startTime)}</Cell>

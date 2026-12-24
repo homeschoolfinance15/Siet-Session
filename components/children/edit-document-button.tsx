@@ -20,7 +20,7 @@ export function EditDocumentButton({
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [label, setLabel] = React.useState(doc.label ?? "");
-  const [category, setCategory] = React.useState(doc.category);
+  const [category, setCategory] = React.useState(doc.category in categories ? doc.category : "OTHER");
   const [pending, start] = React.useTransition();
   return (
     <>

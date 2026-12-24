@@ -35,17 +35,19 @@ import {
   SUPPORT_TYPE_LABELS,
 } from "@/lib/schema/labels";
 import { normalizeSessionNote } from "@/lib/schema/sessionNote";
+import { DEFAULT_TERMS, DEFAULT_TIME_ZONE, hexToRgb } from "@/lib/org-defaults";
 import { formatDateUS, formatTime12 } from "@/lib/utils";
 
 /**
- * Renders the Almond Tree NY "SEIT Session Note" as a PDF that mirrors the paper form:
+ * Renders the "SEIT Session Note" as a PDF that mirrors the paper form it started from:
  * same header, same sections in the same order, the same checkbox options (☒ when selected),
  * filled lines, and the signature block. Long narratives continue on a second page with a
  * repeated header. Coordinates below were measured from the original form (US Letter, points).
  */
 
 export type NotePdfInput = {
-  org: { name: string; address: string };
+  /** The organization's settings. Color and logo are optional; the terms default to "NYC ID" and "SEIT". */
+  org: { name: string; address: string; logo?: Uint8Array | null; color?: string | null; childIdLabel?: string; staffTerm?: string };
   child: { firstName: string; lastName: string; nycId: string; dob: string };
   seitName: string;
   site: string | null;
@@ -78,6 +80,7 @@ const CX = 124.2; // content x
 const CR = 574; // content right
 const BOTTOM_LIMIT = 762;
 
+type Color = ReturnType<typeof rgb>;
 const NAVY = rgb(31 / 255, 47 / 255, 92 / 255);
 const BORDER = rgb(154 / 255, 163 / 255, 181 / 255);
 const RULE = rgb(201 / 255, 206 / 255, 218 / 255);
@@ -95,6 +98,9 @@ const CHECK_OFF = "☐"; // ☐
 
 type Fonts = { reg: PDFFont; bold: PDFFont; ital: PDFFont; sym: PDFFont };
 
+/** Named in the PDF's properties. Neutral, because the organization is already in its title. */
+export const PDF_CREATOR = "SEIT Notes";
+
 let fontBytes: Promise<Record<string, Buffer>> | null = null;
 export function loadAssets() {
   if (!fontBytes) {
@@ -104,8 +110,7 @@ export function loadAssets() {
       fs.readFile(path.join(dir, "fonts/LiberationSans-Bold.ttf")),
       fs.readFile(path.join(dir, "fonts/LiberationSans-Italic.ttf")),
       fs.readFile(path.join(dir, "fonts/DejaVuSans.ttf")),
-      fs.readFile(path.join(dir, "logo.png")),
-    ]).then(([reg, bold, ital, sym, logo]) => ({ reg, bold, ital, sym, logo }));
+    ]).then(([reg, bold, ital, sym]) => ({ reg, bold, ital, sym }));
   }
   return fontBytes;
 }
@@ -116,6 +121,8 @@ class Canvas {
   constructor(
     public page: PDFPage,
     public f: Fonts,
+    /** Color of headings and checked boxes */
+    public brand: Color,
   ) {}
   y(t: number) {
     return PAGE_H - t;
@@ -228,8 +235,8 @@ function layoutTokens(f: Fonts, tokens: Token[], x0: number, x1: number): { plac
         x: cx,
         line: ln,
         draw: (c, b) => {
-          c.text(t.on ? CHECK_ON : CHECK_OFF, cx, b + 0.4, f.sym, SZ + 0.6, t.on ? NAVY : TEXT);
-          c.text(t.label, cx + boxW + space, b, t.on ? f.bold : f.reg, SZ, t.on ? NAVY : TEXT);
+          c.text(t.on ? CHECK_ON : CHECK_OFF, cx, b + 0.4, f.sym, SZ + 0.6, t.on ? c.brand : TEXT);
+          c.text(t.label, cx + boxW + space, b, t.on ? f.bold : f.reg, SZ, t.on ? c.brand : TEXT);
         },
       });
       x += total + gap;
@@ -485,41 +492,51 @@ export async function renderSessionNotePdf(input: NotePdfInput): Promise<Uint8Ar
     ital: await doc.embedFont(assets.ital!, { subset: true }),
     sym: await doc.embedFont(assets.sym!, { subset: true }),
   };
-  const logo = await doc.embedPng(assets.logo!);
+  const { org } = input;
+  const logo = org.logo ? await doc.embedPng(org.logo) : null;
+  const brand = org.color ? rgb(...(hexToRgb(org.color).map((v) => v / 255) as [number, number, number])) : NAVY;
+  const staff = org.staffTerm || DEFAULT_TERMS.staffTerm;
+  const STAFF = staff.toUpperCase();
+  const idLabel = org.childIdLabel || DEFAULT_TERMS.childIdLabel;
+  const noteName = `${staff} Session Note`;
+  const orgNoteName = [org.name, noteName].filter(Boolean).join(" - ");
   const sigImage = input.signature ? await doc.embedPng(input.signature.png) : null;
   const note = normalizeSessionNote(input.note);
-  const tz = input.timeZone ?? "America/New_York";
+  const tz = input.timeZone ?? DEFAULT_TIME_ZONE;
   const childName = `${input.child.firstName} ${input.child.lastName}`;
   const stamp = input.signature?.signedAt ?? new Date(0);
 
-  doc.setTitle(`SEIT Session Note – ${childName} – ${formatDateUS(input.sessionDate)}`);
+  doc.setTitle(`${noteName} – ${childName} – ${formatDateUS(input.sessionDate)}`);
   doc.setAuthor(input.seitName);
-  doc.setSubject(`${input.org.name} SEIT Session Note`);
-  doc.setCreator("Almond Tree SEIT Notes");
-  doc.setProducer("Almond Tree SEIT Notes");
+  doc.setSubject([org.name, noteName].filter(Boolean).join(" "));
+  doc.setCreator(PDF_CREATOR);
+  doc.setProducer(PDF_CREATOR);
   doc.setCreationDate(stamp);
   doc.setModificationDate(stamp);
 
   const pages: Canvas[] = [];
   const newPage = () => {
-    const c = new Canvas(doc.addPage([PAGE_W, PAGE_H]), f);
+    const c = new Canvas(doc.addPage([PAGE_W, PAGE_H]), f, brand);
     pages.push(c);
     return c;
   };
 
   // ----- Page 1 title block -----
   let c = newPage();
-  const title = `${input.org.name} - SEIT Session Note`;
-  c.page.drawImage(logo, { x: 26, y: c.y(64), width: 72, height: 45 });
+  const title = orgNoteName;
+  if (logo) {
+    const s = logo.scaleToFit(72, 45);
+    c.page.drawImage(logo, { x: 26, y: c.y(19 + (45 + s.height) / 2), width: s.width, height: s.height });
+  }
   const tFit = fitText(f.bold, title, 15.5, 440);
-  c.text(tFit.text, R - w(f.bold, tFit.text, tFit.size), 45.5, f.bold, tFit.size, NAVY);
-  const sub = `${input.org.address}  |  One note for every direct session`;
+  c.text(tFit.text, R - w(f.bold, tFit.text, tFit.size), 45.5, f.bold, tFit.size, brand);
+  const sub = [org.address, "One note for every direct session"].filter(Boolean).join("  |  ");
   c.text(sub, R - w(f.reg, sub, 7.6), 56, f.reg, 7.6, GREY);
   if (input.version > 1) {
     const am = `Amended note (version ${input.version})${input.amendmentOf ? ` – replaces the note signed ${fmtDateTz(input.amendmentOf.signedAt, tz)}` : ""}`;
     c.text(am, R - w(f.bold, am, 7), 64, f.bold, 7, rgb(0.6, 0.35, 0));
   }
-  c.hline(23.5, 578, 67, NAVY, 1.5);
+  c.hline(23.5, 578, 67, brand, 1.5);
 
   // ----- Header grid -----
   const HT = 72.5;
@@ -529,18 +546,18 @@ export async function renderSessionNotePdf(input: NotePdfInput): Promise<Uint8Ar
   for (const x of [95, 167, 279, 415.5]) c.vline(x, 113.5, 136);
   c.vline(318.5, 136, 168.5);
 
-  const label = (s: string, x: number, b: number) => c.text(s, x, b, f.bold, 6.3, NAVY);
+  const label = (s: string, x: number, b: number) => c.text(s, x, b, f.bold, 6.3, brand);
   const value = (s: string, x: number, b: number, maxW: number) => {
     const v = fitText(f.reg, s, 9, maxW);
     c.text(v.text, x, b, f.reg, v.size, FILL);
   };
   label("CHILD NAME", 26.5, 79.6);
   value(childName, 26.5, 89.8, 230);
-  label("NYC ID #", 264.1, 79.6);
+  label(`${idLabel.toUpperCase()} #`, 264.1, 79.6);
   value(input.child.nycId, 264.1, 89.8, 165);
   label("DATE OF BIRTH", 436.9, 79.6);
   value(formatDateUS(input.child.dob), 436.9, 89.8, 136);
-  label("SEIT NAME", 26.5, 100.2);
+  label(`${STAFF} NAME`, 26.5, 100.2);
   value(input.seitName, 26.5, 110.3, 230);
   label("SITE / LOCATION", 264.1, 100.2);
   value(input.site ?? "", 264.1, 110.3, 165);
@@ -646,7 +663,7 @@ export async function renderSessionNotePdf(input: NotePdfInput): Promise<Uint8Ar
     const blockH = s.title.length * 9.2 + (s.caption ? 7.2 : 0);
     let lb = top + (h - blockH) / 2 + 7.2;
     for (const t of s.title) {
-      c.text(t, 26.5, lb, f.bold, 7.7, NAVY);
+      c.text(t, 26.5, lb, f.bold, 7.7, brand);
       lb += 9.2;
     }
     if (s.caption) c.text(s.caption, 26.5, lb - 1.6, f.ital, 5.6, GREY);
@@ -656,10 +673,10 @@ export async function renderSessionNotePdf(input: NotePdfInput): Promise<Uint8Ar
 
   const continuationPage = () => {
     const p = newPage();
-    p.text(`${input.org.name} - SEIT Session Note (continued)`, L, 40, f.bold, 11, NAVY);
-    const info = `${childName}   ·   NYC ID # ${input.child.nycId}   ·   Session date ${formatDateUS(input.sessionDate)}   ·   ${formatTime12(input.startTime)}–${formatTime12(input.endTime)}`;
+    p.text(`${orgNoteName} (continued)`, L, 40, f.bold, 11, brand);
+    const info = `${childName}   ·   ${idLabel} # ${input.child.nycId}   ·   Session date ${formatDateUS(input.sessionDate)}   ·   ${formatTime12(input.startTime)}–${formatTime12(input.endTime)}`;
     p.text(fitText(f.reg, info, 8.5, R - L).text, L, 54, f.reg, 8.5, TEXT);
-    p.hline(23.5, 578, 62, NAVY, 1.5);
+    p.hline(23.5, 578, 62, brand, 1.5);
     return p;
   };
 
@@ -686,7 +703,7 @@ export async function renderSessionNotePdf(input: NotePdfInput): Promise<Uint8Ar
       const h = 30 + (chunk.length - 1) * 18;
       c.rect(L, top, R - L, h, { border: BORDER });
       const t = first ? titleText : `${titleText} (continued)`;
-      c.text(t, 27, top + 9.2, f.bold, 8.6, NAVY);
+      c.text(t, 27, top + 9.2, f.bold, 8.6, brand);
       if (first && caption) c.text(caption, 27 + w(f.bold, t, 8.6) + 5, top + 9.2, f.ital, 5.8, GREY);
       chunk.forEach((ln, i) => {
         const b = top + 25.5 + i * 18;
@@ -708,7 +725,7 @@ export async function renderSessionNotePdf(input: NotePdfInput): Promise<Uint8Ar
   ruledBox(SECTION_LABELS.child_performance_narrative.title, SECTION_LABELS.child_performance_narrative.caption, note.child_performance_narrative, 5, 4);
   ruledBox(SECTION_LABELS.plan_for_next_session.title, SECTION_LABELS.plan_for_next_session.caption, note.plan_for_next_session, 2, 3);
   const narrative = input.narrative?.trim();
-  if (narrative) ruledBox("SESSION NARRATIVE", "Built from this note's answers and approved by the SEIT.", narrative, 2, 3);
+  if (narrative) ruledBox("SESSION NARRATIVE", `Built from this note's answers and approved by the ${staff}.`, narrative, 2, 3);
 
   // ----- Signature block + footer (kept together) -----
   const SIG_H = 40;
@@ -720,8 +737,8 @@ export async function renderSessionNotePdf(input: NotePdfInput): Promise<Uint8Ar
   c.rect(L, top, R - L, SIG_H, { border: BORDER });
   c.vline(246.5, top, top + SIG_H);
   c.vline(448, top, top + SIG_H);
-  label("SEIT SIGNATURE", 26.5, top + 7.3);
-  label("SEIT CERTIFICATION # / TITLE", 249.7, top + 7.3);
+  label(`${STAFF} SIGNATURE`, 26.5, top + 7.3);
+  label(`${STAFF} CERTIFICATION # / TITLE`, 249.7, top + 7.3);
   label("DATE SIGNED", 451.2, top + 7.3);
   if (input.signature && sigImage) {
     const maxW = 214;

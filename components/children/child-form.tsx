@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useRef } from "react";
+import { useOrg } from "@/components/org-provider";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/ui/field";
@@ -39,6 +40,7 @@ export function ChildForm({
   /** Admins only: choose which teacher the child is assigned to. */
   teachers?: { id: string; name: string; role: string }[];
 }) {
+  const { childIdLabel } = useOrg();
   const [state, formAction] = useActionState(action, {});
   const confirmRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -91,8 +93,8 @@ export function ChildForm({
         <Field id="lastName" label="Last name" required error={fe.lastName}>
           <Input id="lastName" name="lastName" defaultValue={v.lastName} autoComplete="off" aria-invalid={!!fe.lastName} />
         </Field>
-        <Field id="nycId" label="NYC ID #" required error={fe.nycId}>
-          <Input id="nycId" name="nycId" defaultValue={v.nycId} inputMode="numeric" autoComplete="off" aria-invalid={!!fe.nycId} />
+        <Field id="nycId" label={`${childIdLabel} #`} required error={fe.nycId}>
+          <Input id="nycId" name="nycId" defaultValue={v.nycId} autoComplete="off" aria-invalid={!!fe.nycId} />
         </Field>
         <Field id="dob" label="Date of birth" required error={fe.dob}>
           <Input id="dob" name="dob" type="date" defaultValue={v.dob} aria-invalid={!!fe.dob} />

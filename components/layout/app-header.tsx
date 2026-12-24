@@ -1,10 +1,13 @@
-import Image from "next/image";
 import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { logoutAction } from "@/lib/actions/auth";
+import { getOrg, orgLogoUrl } from "@/lib/org";
+import { cn } from "@/lib/utils";
 import { NavLinks } from "./nav-links";
 
-export function AppHeader({ user }: { user: { name: string; role: "ADMIN" | "TEACHER" } }) {
+export async function AppHeader({ user, hasForms }: { user: { name: string; role: "ADMIN" | "TEACHER" }; hasForms: boolean }) {
+  const org = await getOrg();
+  const logo = orgLogoUrl(org);
   const isAdmin = user.role === "ADMIN";
   const links = isAdmin
     ? [
@@ -18,14 +21,16 @@ export function AppHeader({ user }: { user: { name: string; role: "ADMIN" | "TEA
     : [
         { href: "/dashboard", label: "Dashboard", exact: true },
         { href: "/children", label: "Children" },
+        ...(hasForms ? [{ href: "/forms", label: "Forms" }] : []),
         { href: "/profile", label: "Profile" },
       ];
   return (
     <header className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
       <div className="mx-auto flex h-14 max-w-5xl items-center gap-3 px-4 sm:px-6">
         <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="Home">
-          <Image src="/logo.png" alt="" width={48} height={30} />
-          <span className="hidden text-sm font-semibold text-primary sm:inline">SEIT Notes</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {logo && <img src={logo} alt="" className="h-[30px] w-auto max-w-24 object-contain" />}
+          <span className={cn("text-sm font-semibold text-primary", logo && "hidden sm:inline")}>{org.appName}</span>
         </Link>
         <div className="min-w-0 flex-1" />
         <span className="hidden max-w-40 truncate text-sm text-muted-foreground md:inline" title={user.name}>

@@ -1,5 +1,5 @@
 /**
- * Human-readable labels — text matches the Almond Tree paper form exactly.
+ * Human-readable labels — text matches the original paper form exactly.
  * Used by the review UI and the PDF generator.
  */
 import type {

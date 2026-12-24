@@ -1,10 +1,13 @@
-# Almond Tree SEIT Session Notes
+# SEIT Session Notes
 
-A mobile-first web app where SEIT teachers log sessions and complete the official
-**Almond Tree NY Inc. – SEIT Session Note**. A teacher types or dictates what happened, AI
+A mobile-first web app where SEIT teachers log sessions and complete a
+**SEIT Session Note** for each one. A teacher types or dictates what happened, AI
 (Google Gemini, server-side only) fills in the structured form, and the teacher reviews, edits and
 signs. The signed note is saved as a PDF laid out like the paper form, which can be downloaded or
 shared. Admins approve teachers and oversee everything.
+
+Each organization runs its own copy, and sets its name, logo, color, terms, time zone, invoice and
+forms in **Settings**. Nothing about a particular organization is in the code.
 
 - **Stack:** Next.js 16 (App Router, TypeScript) · PostgreSQL + Prisma · Tailwind CSS v4 + shadcn-style components · Zod · `@google/genai` · `pdf-lib` · Vercel Blob (private)
 - **Hosting:** Vercel. Postgres from Neon via the Vercel Marketplace, a private Blob store, Vercel Cron, and Resend for email.
@@ -28,20 +31,21 @@ shared. Admins approve teachers and oversee everything.
 | Teachers | Admins |
 | --- | --- |
 | Sign up → "Waiting for admin approval" until approved | First admin is created from `ADMIN_EMAIL` / `ADMIN_PASSWORD` |
-| Children: profile, NYC ID (duplicate warning), DOB, site, IEP mandate (direct and indirect, half steps like 7.5 allowed), IEP goals, documents (PDF/images/DOCX up to 20 MB), and the signed pull-out consent (PDF or photo, Documents tab) | Approve, reject, disable or re-enable users; promote or demote admins |
+| Children: profile, ID number (duplicate warning; Settings has the name for it, such as NYC ID), DOB, site, IEP mandate (direct and indirect, half steps like 7.5 allowed), IEP goals, documents (PDF/images/DOCX up to 20 MB), and signed copies of the organization's forms for each child (PDF or photo, Documents tab) | Approve, reject, disable or re-enable users; promote or demote admins |
 | Sessions: date, start and end time, site → **Draft** → **Signed** (locked) | See every teacher, child and session, with filters |
-| **First attend form** for each child: the date of the first session. A teacher can't start session notes for a child until it's submitted. Children who already have sessions aren't blocked; the teacher sees a reminder, with the earliest session date filled in | Submit or correct the first attend form for any child |
+| **First attend form** for each child: the date of the first session. By default (Settings can make it a reminder only, rename it, or turn it off) a teacher can't start session notes for a child until it's submitted. Children who already have sessions aren't blocked; the teacher sees a reminder, with the earliest session date filled in | Submit or correct the first attend form for any child |
 | Describe the session by **typing** or **voice** (multiple clips, pause, re-record, playback). Voice is only transcribed, and the transcript stays editable | Reassign a child to another teacher |
-| **AI fill** turns the description into the form. AI-filled fields stay highlighted until the teacher confirms or edits them, a checklist shows missing items, and teacher edits are never silently overwritten | Settings: Gemini API key (encrypted, only the last 4 characters shown), model picker, Test connection, organization name and address, audio retention |
+| **AI fill** turns the description into the form. AI-filled fields stay highlighted until the teacher confirms or edits them, a checklist shows missing items, and teacher edits are never silently overwritten | Settings, in four tabs. **Organization:** name, address, app name, email sender name, terms, time zone, logo, color. **Invoice**, **Forms:** see below. **AI and recordings:** Gemini API key (encrypted, only the last 4 characters shown), model picker, Test connection, audio retention |
 | The form can always be filled in by hand, with no AI needed | Audit log viewer |
 | **Collaboration log** in the session note: one entry per conversation, with who (parent, teacher, other school personnel, or a related services provider and which kind), the goal or goals discussed (at least one), and a short description. Notes signed before the log keep their original collaboration section | |
 | **Session narrative** card (top of the session page): **Build narrative** writes it from the form's answers with fixed rules (no AI); the teacher edits and approves it. Printed as the last section of the PDF (above the signature) when the note is signed; edit, rebuild or delete it while the note is a draft, and through Amend after signing | Add children for any teacher; edit details, goals and documents; delete children, drafts and signed notes (type `DELETE`) |
 | Delete own sessions, drafts and signed notes (signed: type `DELETE`), from the session page or the trash icon in the child's Sessions list; delete own children that have no signed notes (type the name); edit a document's label/category or delete it | |
 | Review → sign by drawing, typing, or a saved signature → PDF that looks like the paper form | ZIP export of signed PDFs, with a CSV manifest (includes each session's direct/indirect type and hours, for billing) |
-| Upload their own signed SEIT Responsibilities Form (dashboard reminder until it's there, then under Profile). It never blocks other work | See, add or remove any teacher's signed responsibilities form; the Teachers list marks who hasn't uploaded one |
+| **Forms** page: open, print or download the organization's blank forms and policies | **Settings → Forms:** add any form for children, for teachers or for everyone, with or without a blank copy, and choose which need a signed copy back |
+| Upload their own signed copy of each teacher form that needs one (dashboard reminder until it's there, then under Profile). It never blocks other work | See, add or remove any teacher's signed forms; the Teachers list marks who has some missing |
 | Download, share the file through the phone's share sheet, or create a private link that expires and can be revoked | |
 | Amend a signed note: a new version that supersedes the original once it's signed | |
-| **Invoice (SEIT Service Form)** on the child's Sessions tab: choose a month or a week and print the DOE form filled in from the signed sessions, ten per form, with signature lines left blank to sign by hand | The same for any child, with separate forms per teacher |
+| **Invoice** on the child's Sessions tab: choose a month or a week and print the organization's invoice filled in from the signed sessions, with signature lines left blank to sign by hand | The same for any child, with separate forms per teacher. **Settings → Invoice:** use the built-in NYC DOE SEIT Service Form, or upload a blank PDF and mark once where each item is printed |
 
 ---
 
@@ -87,8 +91,8 @@ from **Admin → Teachers**.
 | `BLOB_READ_WRITE_TOKEN` | ✅ on Vercel | Set automatically when you connect a **private** Vercel Blob store. |
 | `CRON_SECRET` | ✅ on Vercel | Random string. Vercel Cron sends it as a bearer token to `/api/cron/cleanup`. |
 | `RESEND_API_KEY` | recommended | Email via Resend. Without it, emails are only logged. |
-| `MAIL_FROM` | recommended | Sender, e.g. `Almond Tree SEIT Notes <notes@your-domain.org>`. The domain must be verified in Resend. |
-| `APP_URL` | optional | Public base URL used in emails and share links, e.g. `https://notes.almondtreeny.org`. On Vercel it falls back to the deployment URL. |
+| `MAIL_FROM` | recommended | Sender, e.g. `Session Notes <notes@your-domain.org>`. The domain must be verified in Resend. The sender name in Settings, if set, replaces the name here. |
+| `APP_URL` | optional | Public base URL used in emails and share links, e.g. `https://notes.your-domain.org`. On Vercel it falls back to the deployment URL. |
 | `AUTH_SECRET` | optional | Not used by this app's auth. Sessions are random 256-bit tokens stored only as SHA-256 hashes, so no signing secret is needed. Safe to set; it is ignored. |
 | `GEMINI_MOCK` | dev/test only | `1` turns on mock AI. Ignored when `VERCEL_ENV=production`. |
 | `TEST_DATABASE_URL` | tests | Separate database for integration tests (put it in `.env.test`). |
@@ -148,13 +152,13 @@ Under Settings → Environment Variables, add the variables below. Use different
 
 1. Deploy. The build applies migrations.
 2. Sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`, then change the password under **Profile**.
-3. **Admin → Settings**:
+3. **Admin → Settings → Organization**: enter the name, address, terms and time zone, and upload a logo. Then add your forms under **Forms**, and choose or upload an invoice under **Invoice**.
+4. **Admin → Settings → AI and recordings**:
    1. Paste the Gemini API key from Google AI Studio. It's validated, encrypted and stored, and only the last 4 characters are ever shown again.
    2. Pick a model; a Flash model is pre-selected.
    3. Click **Test connection**.
-   4. Check the organization name and address.
-   5. Choose the audio retention policy (default: audio is deleted right after transcription).
-4. Teachers sign up at `/signup`. You approve them under **Admin → Teachers**, and they get an email when approved.
+   4. Choose the audio retention policy (default: audio is deleted right after transcription).
+5. Teachers sign up at `/signup`. You approve them under **Admin → Teachers**, and they get an email when approved.
 
 ### 7. Cron
 
@@ -247,11 +251,11 @@ What's covered:
 
 **Auth.** Email and password with bcrypt (cost 12). Database sessions use a random 256-bit token in an `httpOnly`, `SameSite=Lax`, `Secure` cookie, and only its SHA-256 hash is stored. Sessions last 30 days and slide forward with use. After 5 failed logins the account locks for 15 minutes, and logins are rate-limited per IP and per email. Disabling a user ends all their sessions immediately. Every server action and route handler checks permissions on the server, and records outside your scope return 404.
 
-**Scoping.** Teachers see only their own children and sessions. Admins see everything. A signed responsibilities form is visible only to that teacher and admins. Only the teacher who owns a session can edit or sign it, because signing is a personal certification. When a child is reassigned, the new teacher gets the profile, goals and documents. Past sessions stay with the teacher who ran them.
+**Scoping.** Teachers see only their own children and sessions. Admins see everything. A teacher's signed form is visible only to that teacher and admins. Only the teacher who owns a session can edit or sign it, because signing is a personal certification. When a child is reassigned, the new teacher gets the profile, goals and documents. Past sessions stay with the teacher who ran them.
 
 **AI.**
 - Gemini is called only from the server, using `responseSchema` structured output.
-- The child's name, NYC ID and DOB are never sent:
+- The child's name, ID number and DOB are never sent:
   - the description is redacted
   - IEP goal texts are redacted too
   - only goal IDs, areas, session times and the mandate go in the context
@@ -269,17 +273,21 @@ The download name is `{LastName}_{FirstName}_SEIT_Note_{YYYY-MM-DD}_{HHmm}.pdf`,
 
 **Deleting.** A session can be deleted by its teacher or an admin; a signed note needs `DELETE` typed to confirm, and a note with a newer amendment can't be deleted until the amendment is. Every deletion is in the audit log. Amendments keep the original, marked "Superseded".
 
-**SEIT Service Form.** Built on request from current signed notes (drafts and superseded versions are left out) and not stored. The provider printed on it is the organization name in Settings; the NYC Preschool Code is a constant in `lib/service-form.ts` and prints as a blank line until it is set. The IEP's group size and language aren't stored in the app, so those header lines are left blank.
+**Organization settings.** One row in `AppSettings` holds them. `lib/org.ts` reads it once per request, and `OrgProvider` hands browser components the few values they need. The logo is kept in the database and served from `/branding/*`, which also draws the phone icons. Settings apply to new notes and forms; a signed note keeps the PDF it was signed with. When this version is installed over an older one, the migration carries over the settings and signed forms that used to be fixed in the code.
+
+**Invoice.** Built on request from current signed notes (drafts and superseded versions are left out) and not stored. The organization chooses one of:
+- **The built-in SEIT Service Form**, ten sessions per page. The provider printed on it is the organization name; the preschool code comes from Settings → Invoice and prints as a blank line until it's set. The IEP's group size and language aren't stored in the app, so those header lines are left blank.
+- **Its own PDF** (up to 3 MB and 5 pages). The upload is flattened to a plain background, and the admin places items on it: once per form (names, ID, period, totals, fixed text) or once per session line (date, times, type, location and so on). Sessions that don't fit continue on another copy. A PDF locked against changes has to be printed to a new PDF first.
 
 **Audit log.** The log covers:
 - logins and failed logins
 - signups and approvals
 - user changes
 - children, goals and documents (including views and downloads)
-- signed responsibilities forms (upload, view, download, delete)
+- organization forms and invoices (add, change, download, delete) and signed copies (upload, view, download, delete)
 - session creation, AI parsing and transcription, signing, amendments, PDF views and downloads
 - share link creation, revocation and access
-- service forms opened for printing
+- invoices opened for printing
 - settings changes
 - exports
 - cron runs
@@ -293,10 +301,13 @@ app/
   (public)/            login, signup, forgot/reset password
   (app)/               signed-in area (dashboard, children, sessions, profile, admin/*)
   api/                 uploads, files, autosave, AI, PDF, export, cron
+  branding/            the organization's logo and icons
   s/[token]/           public share-link page + PDF
 lib/
   auth/                password hashing, DB sessions, data-access guards
   ai/                  Gemini client, prompts, responseSchema, redaction, merge, mock
+  org.ts               the organization's settings, with defaults in org-defaults.ts
+  invoice/             uploaded invoices: preparing the PDF, item layout, filling it in
   pdf/                 the PDF generator (geometry measured from the paper form)
   schema/              session note Zod schema, paper-form labels, field paths
   storage/             StorageDriver interface, Vercel Blob (private) + local drivers
@@ -304,6 +315,6 @@ lib/
   actions/             server actions
 components/            UI (form controls, editor, signature pad, dialogs)
 prisma/                schema + migrations
-assets/                fonts (Liberation Sans, DejaVu Sans) and logo used by the PDF
+assets/                fonts (Liberation Sans, DejaVu Sans) used by the PDF
 tests/                 unit, pdf, integration, e2e
 ```

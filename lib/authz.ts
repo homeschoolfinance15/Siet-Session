@@ -22,7 +22,7 @@ export function documentScope(user: CurrentUser): Prisma.ChildDocumentWhereInput
   return user.role === "ADMIN" ? {} : { child: { teacherId: user.id } };
 }
 
-/** A teacher's signed responsibilities forms: their own, or anyone's for admins. */
+/** The forms a teacher signed: their own, or anyone's for admins. */
 export function responsibilityFormScope(user: CurrentUser): Prisma.ResponsibilityFormWhereInput {
   return user.role === "ADMIN" ? {} : { userId: user.id };
 }
@@ -47,11 +47,16 @@ export async function findResponsibilityFormForUser(user: CurrentUser, formId: s
   return db.responsibilityForm.findFirst({ where: { id: formId, ...responsibilityFormScope(user) } });
 }
 
-/** The account whose responsibilities forms `user` may add to: themselves, or anyone for admins. */
+/** The account whose signed forms `user` may add to: themselves, or anyone for admins. */
 export async function findResponsibilityFormTeacher(user: CurrentUser, teacherId: string) {
   if (!teacherId || typeof teacherId !== "string") return null;
   if (user.role !== "ADMIN" && teacherId !== user.id) return null;
   return db.user.findUnique({ where: { id: teacherId }, select: { id: true } });
+}
+
+/** One of the organization's forms that asks for a signed copy per child or per teacher. */
+export async function findSignableForm(orgFormId: string, audience: "CHILD" | "TEACHER") {
+  return db.orgDocument.findFirst({ where: { id: orgFormId, kind: "FORM", audience, collectSigned: true }, select: { id: true } });
 }
 
 /** Page helpers: 404 when not accessible. */

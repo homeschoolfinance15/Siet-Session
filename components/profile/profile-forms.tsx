@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Loader2, Save, Trash2 } from "lucide-react";
 import { changePasswordAction, updateProfileAction } from "@/lib/actions/profile";
 import { clearDefaultSignatureAction, saveDefaultSignatureAction } from "@/lib/actions/signing";
+import { useOrg } from "@/components/org-provider";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { Alert } from "@/components/ui/alert";
@@ -15,6 +16,7 @@ import { SubmitButton } from "@/components/auth/submit-button";
 import { SignaturePad, typedSignatureToPng, type SignaturePadHandle } from "@/components/signature/signature-pad";
 
 export function ProfileForm({ initial }: { initial: { name: string; phone: string; certificationNumber: string; title: string } }) {
+  const { staffTerm } = useOrg();
   const [state, action] = useActionState(updateProfileAction, {});
   React.useEffect(() => {
     if (state.ok) toast.success(state.message ?? "Saved");
@@ -26,7 +28,7 @@ export function ProfileForm({ initial }: { initial: { name: string; phone: strin
       <Field id="name" label="Full name" required error={state.fieldErrors?.name} className="sm:col-span-2">
         <Input id="name" name="name" defaultValue={v.name} autoComplete="name" required />
       </Field>
-      <Field id="certificationNumber" label="SEIT certification #" error={state.fieldErrors?.certificationNumber}>
+      <Field id="certificationNumber" label={`${staffTerm} certification #`} error={state.fieldErrors?.certificationNumber}>
         <Input id="certificationNumber" name="certificationNumber" defaultValue={v.certificationNumber} />
       </Field>
       <Field id="title" label="Title" error={state.fieldErrors?.title}>
