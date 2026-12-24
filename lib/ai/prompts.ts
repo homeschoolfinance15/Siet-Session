@@ -3,6 +3,8 @@
  * No child identifiers (name, NYC ID, DOB) are ever included — those come from the database.
  */
 
+import { CHOICE_FIELDS, CHOICE_LIST_IDS, hasStandardLabel, standardNoteForm, type NoteForm } from "@/lib/schema/note-form";
+
 export const PARSE_SYSTEM_INSTRUCTION = `You are filling out a SEIT (Special Education Itinerant Teacher) session note from a teacher's own description of a session with a preschool child.
 
 Rules:
@@ -20,6 +22,18 @@ Rules:
 12. collaboration_log: add one entry for each person the teacher says she communicated with about the child (a parent, the classroom teacher, other school personnel, or a related services provider). Return an empty array if she doesn't mention any; that is normal, so don't list it in missing_fields. Set provider_type only when with is "related_provider" and she says which kind. goals: only IEP goals from the list, or the goal in goals_addressed, that she says they discussed (use the goal's id and text); otherwise an empty array. description: what they discussed, in the teacher's own words, or null.
 13. Return only JSON that matches the response schema.`;
 
+/**
+ * The names of an organization's own choices. The AI picks a choice by its key, and a key alone can
+ * be unclear once a choice was added or renamed. Empty for the standard form.
+ */
+export function buildChoicesPrompt(form: NoteForm): string {
+  const lists = CHOICE_LIST_IDS.filter((id) => form.choices[id].some((c) => !c.hidden && !hasStandardLabel(form, id, c.value))).map((id) => {
+    const choices = form.choices[id].filter((c) => !c.hidden).map((c) => `  - ${c.value} = ${JSON.stringify(c.label)}`);
+    return `${CHOICE_FIELDS[id].replace(".*", "")}:\n${choices.join("\n")}`;
+  });
+  return lists.length ? `WHAT THE OPTION VALUES MEAN\n${lists.join("\n")}\n\n` : "";
+}
+
 export type ParseContext = {
   sessionDate: string;
   startTime: string;
@@ -29,7 +43,7 @@ export type ParseContext = {
   goals: { id: string; area: string; text: string }[];
 };
 
-export function buildParseUserPrompt(ctx: ParseContext, description: string): string {
+export function buildParseUserPrompt(ctx: ParseContext, description: string, form: NoteForm = standardNoteForm()): string {
   const goals = ctx.goals.length
     ? ctx.goals.map((g) => `- id: ${g.id} | area: ${g.area} | goal: ${g.text}`).join("\n")
     : "(no IEP goals on file)";
@@ -43,7 +57,7 @@ IEP mandate: ${ctx.mandate ?? "not on file"}
 THE CHILD'S ACTIVE IEP GOALS
 ${goals}
 
-TEACHER'S DESCRIPTION OF THE SESSION
+${buildChoicesPrompt(form)}TEACHER'S DESCRIPTION OF THE SESSION
 """
 ${description}
 """`;

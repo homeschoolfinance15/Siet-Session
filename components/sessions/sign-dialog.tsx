@@ -11,7 +11,8 @@ import { Field } from "@/components/ui/field";
 import { Alert } from "@/components/ui/alert";
 import { SignaturePad, typedSignatureToPng, type SignaturePadHandle } from "@/components/signature/signature-pad";
 import { signSessionAction } from "@/lib/actions/signing";
-import { fieldLabel } from "@/lib/schema/labels";
+import { noteFieldLabel } from "@/lib/schema/note-form";
+import { useNoteForm } from "@/components/note-form-provider";
 import { useOrg } from "@/components/org-provider";
 import { formatDateTime } from "@/lib/utils";
 import type { EditorApi } from "./session-editor";
@@ -22,8 +23,6 @@ export type SignerDefaults = {
   title: string | null;
   hasDefaultSignature: boolean;
 };
-
-export const CERTIFICATION_TEXT = "I certify that I provided this session as recorded.";
 
 export function SignDialog({
   open,
@@ -41,6 +40,7 @@ export function SignDialog({
   warnings: { path: string; message: string }[];
 }) {
   const { staffTerm } = useOrg();
+  const form = useNoteForm();
   const router = useRouter();
   const pad = React.useRef<SignaturePadHandle>(null);
   const [method, setMethod] = React.useState<"default" | "draw" | "type">(signer.hasDefaultSignature ? "default" : "draw");
@@ -88,10 +88,11 @@ export function SignDialog({
         saveAsDefault: method !== "default" && saveDefault,
         confirmWarnings: true,
         certify: true,
+        certification: form.certification,
         expectedUpdatedAt: api.serverStamp(),
       });
       if (!r.ok) {
-        const details = r.errors ? Object.keys(r.errors).map(fieldLabel).join(", ") : "";
+        const details = r.errors ? Object.keys(r.errors).map((p) => noteFieldLabel(form, p)).join(", ") : "";
         setError(details ? `${r.error} (${details})` : r.error);
         return;
       }
@@ -200,7 +201,7 @@ export function SignDialog({
             aria-describedby="cert-text"
           />
           <span id="cert-text">
-            <span className="font-medium">{CERTIFICATION_TEXT}</span>
+            <span className="font-medium">{form.certification}</span>
             <span className="block text-muted-foreground">Signed electronically as {signer.name}.</span>
           </span>
         </label>

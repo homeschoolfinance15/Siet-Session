@@ -88,6 +88,7 @@ describe.skipIf(!hasDb)("authorization (integration)", async () => {
       saveAsDefault: false,
       confirmWarnings: true,
       certify: true,
+      certification: "I certify that I provided this session as recorded.",
       expectedUpdatedAt: null,
     });
     expect(r.ok).toBe(false);
@@ -102,6 +103,7 @@ describe.skipIf(!hasDb)("authorization (integration)", async () => {
       saveAsDefault: false,
       confirmWarnings: true,
       certify: true,
+      certification: "I certify that I provided this session as recorded.",
       expectedUpdatedAt: null,
     });
     expect(r).toMatchObject({ ok: false });
@@ -118,6 +120,7 @@ describe.skipIf(!hasDb)("authorization (integration)", async () => {
       saveAsDefault: false,
       confirmWarnings: true,
       certify: true,
+      certification: "I certify that I provided this session as recorded.",
       expectedUpdatedAt: null,
     });
     expect(r).toMatchObject({ ok: true });
@@ -135,6 +138,7 @@ describe.skipIf(!hasDb)("authorization (integration)", async () => {
       saveAsDefault: false,
       confirmWarnings: true,
       certify: true,
+      certification: "I certify that I provided this session as recorded.",
       expectedUpdatedAt: null,
     });
     expect(again).toMatchObject({ ok: false });
@@ -199,6 +203,7 @@ describe.skipIf(!hasDb)("authorization (integration)", async () => {
       saveAsDefault: false,
       confirmWarnings: true,
       certify: true,
+      certification: "I certify that I provided this session as recorded.",
       expectedUpdatedAt: null,
     });
     expect(r.ok).toBe(false);

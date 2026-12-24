@@ -3,6 +3,7 @@ import { cache } from "react";
 import type { FirstAttendRule } from "@prisma/client";
 import { db } from "@/lib/db";
 import { DEFAULT_TERMS, type OrgTerms } from "@/lib/org-defaults";
+import { resolveNoteForm, standardNoteForm, type NoteForm } from "@/lib/schema/note-form";
 
 export type Org = OrgTerms & {
   name: string;
@@ -16,9 +17,10 @@ export type Org = OrgTerms & {
   firstAttendRule: FirstAttendRule;
   firstAttendName: string;
   invoiceTemplateId: string | null;
+  noteForm: NoteForm;
 };
 
-const EMPTY: Org = { ...DEFAULT_TERMS, name: "", address: "", brandColor: null, logoVersion: null, mailFromName: null, preschoolCode: null, firstAttendRule: "REQUIRED", firstAttendName: "First attend form", invoiceTemplateId: null };
+const EMPTY: Org = { ...DEFAULT_TERMS, name: "", address: "", brandColor: null, logoVersion: null, mailFromName: null, preschoolCode: null, firstAttendRule: "REQUIRED", firstAttendName: "First attend form", invoiceTemplateId: null, noteForm: standardNoteForm() };
 
 /** The organization's settings (without the logo image), read once per request. */
 export const getOrg = cache(async (): Promise<Org> => {
@@ -38,6 +40,7 @@ export const getOrg = cache(async (): Promise<Org> => {
     firstAttendRule: s.firstAttendRule,
     firstAttendName: s.firstAttendName,
     invoiceTemplateId: s.invoiceTemplateId,
+    noteForm: resolveNoteForm(s.noteForm, s.staffTerm),
   };
 });
 

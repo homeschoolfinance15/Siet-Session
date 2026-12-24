@@ -5,7 +5,8 @@ import { z } from "zod";
  * Header fields (child name, NYC ID, DOB, SEIT name, mandate, signature) come from
  * the database and are intentionally NOT part of this schema.
  *
- * Option values mirror the paper form the app started from. Human-readable labels live in ./labels.ts.
+ * The option values below are the standard form's, and their labels are in ./labels.ts. An organization can
+ * rename, hide and add options (see ./note-form.ts), so a stored note may hold others.
  */
 
 export const SESSION_TYPES = ["direct", "indirect"] as const;
@@ -117,12 +118,15 @@ export const COLLAB_TOPICS = ["strategy", "progress", "schedule", "concern"] as 
 
 const text = (max = 4000) => z.string().max(max);
 const nullableText = (max = 4000) => text(max).nullable();
+/** A choice is stored by its key. Which keys an organization uses is in ./note-form. */
+export const CHOICE_PATTERN = /^[a-z0-9_]{1,60}$/;
+const choice = z.string().regex(CHOICE_PATTERN);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 
 export const goalAddressedSchema = z.object({
   child_goal_id: z.string().nullable(),
   goal_text: text(2000),
-  progress: z.enum(PROGRESS).nullable(),
+  progress: choice.nullable(),
 });
 
 export const collabGoalSchema = z.object({
@@ -132,9 +136,9 @@ export const collabGoalSchema = z.object({
 });
 
 export const collabEntrySchema = z.object({
-  with: z.enum(COLLAB_LOG_WITH).nullable(),
+  with: choice.nullable(),
   /** Only when `with` is "related_provider". */
-  provider_type: z.enum(RELATED_PROVIDERS).nullable(),
+  provider_type: choice.nullable(),
   goals: z.array(collabGoalSchema).max(20),
   description: nullableText(2000),
 });
@@ -160,27 +164,27 @@ export const sessionNoteSchema = z.object({
   }),
 
   goal_areas: z.object({
-    selected: z.array(z.enum(GOAL_AREAS)),
+    selected: z.array(choice),
     other_text: nullableText(300),
   }),
 
   goals_addressed: z.array(goalAddressedSchema).max(10),
 
-  progress_after_break: z.enum(PROGRESS_AFTER_BREAK).nullable(),
+  progress_after_break: choice.nullable(),
 
   activity_setting: z.object({
-    selected: z.array(z.enum(ACTIVITY_SETTINGS)),
+    selected: z.array(choice),
     description: nullableText(2000),
   }),
 
   strategies_used: z.object({
-    selected: z.array(z.enum(STRATEGIES)),
+    selected: z.array(choice),
     other_text: nullableText(300),
   }),
 
   support_given: z.object({
-    types: z.array(z.enum(SUPPORT_TYPES)),
-    degree: z.enum(SUPPORT_DEGREES).nullable(),
+    types: z.array(choice),
+    degree: choice.nullable(),
   }),
 
   child_outcome: z.object({
@@ -190,17 +194,17 @@ export const sessionNoteSchema = z.object({
   }),
 
   child_response_engagement: z.object({
-    selected: z.array(z.enum(ENGAGEMENT)),
+    selected: z.array(choice),
     other_text: nullableText(300),
   }),
 
   behavior: z.object({
-    selected: z.array(z.enum(BEHAVIORS)),
+    selected: z.array(choice),
     other_text: nullableText(300),
     trigger: nullableText(1000),
     what_helped: nullableText(1000),
-    length: z.enum(BEHAVIOR_LENGTHS).nullable(),
-    intensity: z.enum(INTENSITIES).nullable(),
+    length: choice.nullable(),
+    intensity: choice.nullable(),
   }),
 
   /** One entry per conversation; empty when there was none. Defaulted because older notes don't have it. */

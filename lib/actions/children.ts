@@ -142,6 +142,8 @@ export async function saveFirstAttendAction(childId: string, _prev: FormState, f
 
 // ---------- IEP goals ----------
 
+const isGoalArea = async (area: string) => (await getOrg()).noteForm.choices.goal_areas.some((c) => c.value === area && !c.hidden);
+
 export async function addGoalAction(childId: string, _prev: FormState, fd: FormData): Promise<FormState> {
   const user = await requireApproved();
   const child = await findChildForUser(user, childId);
@@ -149,6 +151,7 @@ export async function addGoalAction(childId: string, _prev: FormState, fd: FormD
   const values = formToObject(fd, ["area", "text"]);
   const parsed = goalSchema.safeParse(values);
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
+  if (!(await isGoalArea(parsed.data.area))) return { fieldErrors: { area: ["Choose a goal area"] }, values };
   const goal = await db.childGoal.create({ data: { childId: child.id, ...parsed.data } });
   await audit({ actorId: user.id, action: "goal.create", targetType: "ChildGoal", targetId: goal.id, metadata: { childId } });
   revalidatePath(`/children/${child.id}`);
@@ -165,6 +168,7 @@ export async function updateGoalAction(goalId: string, input: { area?: string; t
   if (input.area !== undefined || input.text !== undefined) {
     const parsed = goalSchema.safeParse({ area: input.area ?? goal.area, text: input.text ?? goal.text });
     if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid goal" };
+    if (parsed.data.area !== goal.area && !(await isGoalArea(parsed.data.area))) return { ok: false, error: "Choose a goal area" };
     Object.assign(data, parsed.data);
   }
   if (typeof input.active === "boolean") data.active = input.active;

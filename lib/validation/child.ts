@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GOAL_AREAS } from "@/lib/schema/sessionNote";
+import { CHOICE_PATTERN } from "@/lib/schema/sessionNote";
 
 const optionalInt = (min: number, max: number, msg: string) =>
   z
@@ -58,7 +58,7 @@ export const firstAttendSchema = (today: string) => z.object({
 });
 
 export const goalSchema = z.object({
-  area: z.enum(GOAL_AREAS, { message: "Choose a goal area" }),
+  area: z.string().regex(CHOICE_PATTERN, "Choose a goal area"),
   text: z.string().trim().min(3, "Enter the goal / objective").max(2000),
 });
 

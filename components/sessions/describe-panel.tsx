@@ -11,7 +11,8 @@ import { uploadToStorage } from "@/lib/storage/client";
 import { STORAGE_MESSAGE, type StorageDriverName } from "@/lib/storage/types";
 import { clipsToWav } from "@/lib/audio/wav";
 import { applyConflicts, mergeAiResult, type MergeConflict } from "@/lib/ai/merge";
-import { COLLAB_LOG_WITH_LABELS, RELATED_PROVIDER_LABELS, fieldLabel } from "@/lib/schema/labels";
+import { CHOICE_FIELDS, CHOICE_LIST_IDS, choiceLabel, noteFieldLabel, type NoteForm } from "@/lib/schema/note-form";
+import { useNoteForm } from "@/components/note-form-provider";
 import type { CollabEntry, SessionNote } from "@/lib/schema/sessionNote";
 import { getIn, isFilled, noteLeafPaths } from "@/lib/schema/paths";
 import type { EditorApi } from "./session-editor";
@@ -19,18 +20,23 @@ import { VoiceRecorder, type Clip } from "./voice-recorder";
 
 type AiFailure = { error: string; code?: string; retryable?: boolean };
 
-const showEntry = (e: CollabEntry) =>
+const showEntry = (form: NoteForm, e: CollabEntry) =>
   [
-    e.with ? COLLAB_LOG_WITH_LABELS[e.with] : null,
-    e.provider_type ? RELATED_PROVIDER_LABELS[e.provider_type] : null,
+    e.with ? choiceLabel(form, "collab_with", e.with) : null,
+    e.provider_type ? choiceLabel(form, "related_providers", e.provider_type) : null,
     ...e.goals.map((g) => g.goal_text),
     e.description,
   ]
     .filter(Boolean)
     .join(" – ") || "(blank entry)";
 
-const show = (c: MergeConflict, v: unknown) =>
-  c.path === "collaboration_log" ? (v as CollabEntry[]).map(showEntry).join("; ") : Array.isArray(v) ? v.join(", ") : v == null ? "—" : String(v);
+function show(form: NoteForm, c: MergeConflict, v: unknown): string {
+  if (c.path === "collaboration_log") return (v as CollabEntry[]).map((e) => showEntry(form, e)).join("; ");
+  if (v == null) return "—";
+  const list = CHOICE_LIST_IDS.find((id) => CHOICE_FIELDS[id] === c.path.replace(/\.\d+\./, ".*."));
+  const name = (x: unknown) => (list ? choiceLabel(form, list, String(x)) : String(x));
+  return Array.isArray(v) ? v.map(name).join(", ") : name(v);
+}
 
 export function DescribePanel({
   api,
@@ -47,6 +53,7 @@ export function DescribePanel({
   initialTranscript: string;
   startOpen: boolean;
 }) {
+  const form = useNoteForm();
   const [open, setOpen] = React.useState(startOpen);
   const [tab, setTab] = React.useState("type");
   const [text, setText] = React.useState(initialTranscript);
@@ -254,9 +261,9 @@ export function DescribePanel({
                       }
                     />
                     <span className="min-w-0">
-                      <b>{fieldLabel(c.path)}</b>
-                      <span className="block text-muted-foreground">Yours: {show(c, c.current)}</span>
-                      <span className="block text-ai-fg">AI: {show(c, c.incoming)}</span>
+                      <b>{noteFieldLabel(form, c.path)}</b>
+                      <span className="block text-muted-foreground">Yours: {show(form, c, c.current)}</span>
+                      <span className="block text-ai-fg">AI: {show(form, c, c.incoming)}</span>
                     </span>
                   </label>
                 </li>

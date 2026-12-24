@@ -31,7 +31,8 @@ export async function buildSessionNarrativeAction(sessionId: string): Promise<Re
   const { s } = e;
   const child = await db.child.findUniqueOrThrow({ where: { id: s.childId }, select: { firstName: true } });
   const note = upgradeDraftNote(coerceSessionNote(s.formData));
-  const text = generateNarrative(note, { childName: child.firstName, minutes: durationMinutes(s.startTime, s.endTime), staffTerm: (await getOrg()).staffTerm });
+  const org = await getOrg();
+  const text = generateNarrative(note, { childName: child.firstName, minutes: durationMinutes(s.startTime, s.endTime), staffTerm: org.staffTerm, form: org.noteForm });
   return { ok: true, text, thin: !hasNarrativeContent(note) };
 }
 

@@ -8,9 +8,9 @@ describe("session note schema", () => {
     expect(sessionNoteSchema.safeParse(sampleNote()).success).toBe(true);
   });
 
-  it("rejects values that aren't on the paper form", () => {
+  it("rejects values that can't be a choice", () => {
     const n = sampleNote() as unknown as Record<string, unknown>;
-    (n.strategies_used as { selected: string[] }).selected.push("hypnosis");
+    (n.strategies_used as { selected: string[] }).selected.push("Hypno sis!");
     expect(sessionNoteSchema.safeParse(n).success).toBe(false);
   });
 

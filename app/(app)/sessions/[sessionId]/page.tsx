@@ -4,8 +4,10 @@ import { getOrg } from "@/lib/org";
 import { requireApproved } from "@/lib/auth/dal";
 import { canEditSession, findSessionForUser } from "@/lib/authz";
 import { coerceSessionNote, upgradeDraftNote } from "@/lib/schema/sessionNote";
+import { resolveNoteForm } from "@/lib/schema/note-form";
 import { getIn, isFilled, noteLeafPaths } from "@/lib/schema/paths";
 import { storageDriverName } from "@/lib/storage";
+import { NoteFormProvider } from "@/components/note-form-provider";
 import { PageHeader } from "@/components/layout/page-header";
 import { SessionStatusBadge } from "@/components/admin/status-badge";
 import { SessionHeaderCard } from "@/components/sessions/session-header-card";
@@ -46,6 +48,7 @@ export default async function SessionPage({ params }: { params: Promise<{ sessio
   const stored = coerceSessionNote(s.formData);
   // Signed notes are shown exactly as signed; only drafts move to the current form.
   const note = s.status === "DRAFT" ? upgradeDraftNote(stored) : stored;
+  const noteForm = s.status === "DRAFT" ? org.noteForm : resolveNoteForm(s.noteForm);
   const aiFilled = (Array.isArray(s.aiFilledFields) ? (s.aiFilledFields as string[]) : []).filter((p) => !p.startsWith("collaboration."));
 
   return (
@@ -147,24 +150,26 @@ export default async function SessionPage({ params }: { params: Promise<{ sessio
               : null
           }
         />
-        <SessionWorkspace
-          sessionId={s.id}
-          childId={s.childId}
-          driver={storageDriverName()}
-          transcript={s.transcript ?? ""}
-          pristine={!s.aiParsedAt && !noteLeafPaths(note).some((p) => p !== "make_up_session.is_make_up" && p !== "session_shortened.is_shortened" && isFilled(getIn(note, p)))}
-          initialNote={note}
-          initialAiFilled={aiFilled}
-          serverUpdatedAt={s.updatedAt.toISOString()}
-          header={{ startTime: s.startTime, endTime: s.endTime, mandateMinutes: s.child.mandateMinutes, indirectMinutes: s.child.indirectMinutes }}
-          goals={s.child.goals.map((g) => ({ id: g.id, area: g.area, text: g.text }))}
-          readOnly={!editable}
-          signer={
-            editable
-              ? { name: user.name, certificationNumber: user.certificationNumber, title: user.title, hasDefaultSignature: !!user.defaultSignatureKey }
-              : null
-          }
-        />
+        <NoteFormProvider form={noteForm}>
+          <SessionWorkspace
+            sessionId={s.id}
+            childId={s.childId}
+            driver={storageDriverName()}
+            transcript={s.transcript ?? ""}
+            pristine={!s.aiParsedAt && !noteLeafPaths(note).some((p) => p !== "make_up_session.is_make_up" && p !== "session_shortened.is_shortened" && isFilled(getIn(note, p)))}
+            initialNote={note}
+            initialAiFilled={aiFilled}
+            serverUpdatedAt={s.updatedAt.toISOString()}
+            header={{ startTime: s.startTime, endTime: s.endTime, mandateMinutes: s.child.mandateMinutes, indirectMinutes: s.child.indirectMinutes }}
+            goals={s.child.goals.map((g) => ({ id: g.id, area: g.area, text: g.text }))}
+            readOnly={!editable}
+            signer={
+              editable
+                ? { name: user.name, certificationNumber: user.certificationNumber, title: user.title, hasDefaultSignature: !!user.defaultSignatureKey }
+                : null
+            }
+          />
+        </NoteFormProvider>
       </div>
     </>
   );

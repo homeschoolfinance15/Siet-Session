@@ -10,43 +10,21 @@ import { NativeSelect } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
 import { ChipMulti, FieldShell, FormSection, NumberField, Segmented, YesNo } from "@/components/form/controls";
 import {
-  ACTIVITY_SETTINGS,
-  BEHAVIORS,
-  BEHAVIOR_LENGTHS,
-  ENGAGEMENT,
   FORMAT_TYPES,
-  GOAL_AREAS,
-  INTENSITIES,
   MAKE_UP_REASONS,
-  PROGRESS,
-  PROGRESS_AFTER_BREAK,
   SESSION_TYPES,
-  STRATEGIES,
-  SUPPORT_DEGREES,
-  SUPPORT_TYPES,
   coerceSessionNote,
   upgradeDraftNote,
   type SessionNote,
 } from "@/lib/schema/sessionNote";
 import {
-  ACTIVITY_LABELS,
-  BEHAVIOR_LABELS,
-  BEHAVIOR_LENGTH_LABELS,
-  ENGAGEMENT_LABELS,
   FORMAT_LABELS,
-  GOAL_AREA_LABELS,
-  INTENSITY_LABELS,
   MAKE_UP_REASON_LABELS,
-  PROGRESS_AFTER_BREAK_LABELS,
-  PROGRESS_LABELS,
-  SECTION_LABELS,
   SESSION_TYPE_LABELS,
-  STRATEGY_LABELS,
-  SUPPORT_DEGREE_LABELS,
-  SUPPORT_TYPE_LABELS,
   fieldAnchorId,
-  fieldLabel,
 } from "@/lib/schema/labels";
+import { NOTE_SECTION_IDS, choiceLabel, noteFieldLabel, shownChoices, showsSection, type ChoiceList, type NoteSectionId } from "@/lib/schema/note-form";
+import { useNoteForm } from "@/components/note-form-provider";
 import { clearAiPaths, getIn, isFilled, setIn } from "@/lib/schema/paths";
 import { CollaborationLogSection, LegacyCollaborationSection, collabGoalOptions } from "./collaboration-log";
 import { validateForSigning, type SigningCheck } from "@/lib/validation/signing";
@@ -60,7 +38,7 @@ export type EditorHeader = {
   indirectMinutes: number | null;
 };
 
-export type ChildGoalOption = { id: string; area: (typeof GOAL_AREAS)[number]; text: string };
+export type ChildGoalOption = { id: string; area: string; text: string };
 
 export type EditorApi = {
   note: SessionNote;
@@ -108,7 +86,15 @@ export function SessionEditor({
   /** Called when the note passed validation and the teacher confirmed warnings. */
   onSignRequest?: (api: EditorApi) => void;
 }) {
+  const form = useNoteForm();
   const [note, setNote] = React.useState<SessionNote>(initialNote);
+  // A hidden section that already had answers stays open while they are being removed.
+  const [kept] = React.useState(() => NOTE_SECTION_IDS.filter((id) => showsSection(form, id, initialNote)));
+  const shows = (id: NoteSectionId) => kept.includes(id) || showsSection(form, id, note);
+  const choices = (list: ChoiceList, used: (string | null)[]) => {
+    const shown = shownChoices(form, list, used);
+    return { options: shown.map((c) => c.value), labels: Object.fromEntries(shown.map((c) => [c.value, c.label])) };
+  };
   const [aiFilled, setAiFilled] = React.useState<string[]>(initialAiFilled);
   const [saveState, setSaveState] = React.useState<SaveState>("idle");
   // Once the teacher tries to sign, problems are shown and kept live as they edit.
@@ -255,8 +241,8 @@ export function SessionEditor({
   }, [readOnly, save]);
 
   const check: SigningCheck | null = React.useMemo(
-    () => (signAttempted ? validateForSigning(note, { startTime: header.startTime, endTime: header.endTime, mandateMinutes: header.mandateMinutes, indirectMinutes: header.indirectMinutes }) : null),
-    [signAttempted, note, header.startTime, header.endTime, header.mandateMinutes, header.indirectMinutes],
+    () => (signAttempted ? validateForSigning(note, { startTime: header.startTime, endTime: header.endTime, mandateMinutes: header.mandateMinutes, indirectMinutes: header.indirectMinutes }, form) : null),
+    [signAttempted, note, form, header.startTime, header.endTime, header.mandateMinutes, header.indirectMinutes],
   );
 
   const update = React.useCallback((path: string, value: unknown) => {
@@ -283,7 +269,7 @@ export function SessionEditor({
   };
 
   const runSignCheck = () => {
-    const c = validateForSigning(note, header);
+    const c = validateForSigning(note, header, form);
     setSignAttempted(true);
     const errorPaths = Object.keys(c.errors);
     if (errorPaths.length) {
@@ -343,7 +329,7 @@ export function SessionEditor({
                         className="flex min-h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-card"
                       >
                         {done ? <CheckCircle2 className="size-4 text-signed" /> : <CircleDashed className="size-4 text-muted-foreground" />}
-                        <span className={cn(done && "text-muted-foreground line-through")}>{fieldLabel(p)}</span>
+                        <span className={cn(done && "text-muted-foreground line-through")}>{noteFieldLabel(form, p)}</span>
                       </button>
                     </li>
                   );
@@ -453,7 +439,7 @@ export function SessionEditor({
             )}
           </div>
           <div className="flex flex-col gap-4">
-            <FieldShell anchor="field-session_shortened-is_shortened" label="Session shortened" ai={isAi("session_shortened.is_shortened")} onConfirmAi={() => confirmAi("session_shortened.is_shortened")} warning={warn("session_shortened.is_shortened")}>
+            <FieldShell anchor="field-session_shortened-is_shortened" label="Session shortened" ai={isAi("session_shortened.is_shortened")} onConfirmAi={() => confirmAi("session_shortened.is_shortened")} error={err("session_shortened.is_shortened")} warning={warn("session_shortened.is_shortened")}>
               <YesNo value={note.session_shortened.is_shortened} onChange={(v) => update("session_shortened.is_shortened", !!v)} ariaLabel="Session shortened" allowNull={false} disabled={dis} />
             </FieldShell>
             {note.session_shortened.is_shortened && (
@@ -471,9 +457,9 @@ export function SessionEditor({
       </FormSection>
 
       {/* ----- IEP goal areas + goal addressed ----- */}
-      <FormSection id="sec-goals" title={SECTION_LABELS.goal_areas.title} caption={SECTION_LABELS.goal_areas.caption}>
-        <FieldShell anchor="field-goal_areas-selected" ai={isAi("goal_areas.selected")} onConfirmAi={() => confirmAi("goal_areas.selected")}>
-          <ChipMulti options={GOAL_AREAS} labels={GOAL_AREA_LABELS} value={note.goal_areas.selected} onChange={(v) => update("goal_areas.selected", v)} ariaLabel="IEP goal areas" disabled={dis} />
+      <FormSection id="sec-goals" title={form.sections.goal_areas.title} caption={form.sections.goal_areas.caption}>
+        <FieldShell anchor="field-goal_areas-selected" ai={isAi("goal_areas.selected")} onConfirmAi={() => confirmAi("goal_areas.selected")} error={err("goal_areas.selected")} warning={warn("goal_areas.selected")}>
+          <ChipMulti {...choices("goal_areas", note.goal_areas.selected)} value={note.goal_areas.selected} onChange={(v) => update("goal_areas.selected", v)} ariaLabel="IEP goal areas" disabled={dis} />
         </FieldShell>
         {note.goal_areas.selected.includes("other") && (
           <FieldShell anchor="field-goal_areas-other_text" label="Other goal area" labelFor="ga_other" ai={isAi("goal_areas.other_text")} onConfirmAi={() => confirmAi("goal_areas.other_text")} error={err("goal_areas.other_text")}>
@@ -489,6 +475,7 @@ export function SessionEditor({
             ai={isAi(`goals_addressed.${i}.goal_text`)}
             onConfirmAi={() => confirmAi(`goals_addressed.${i}.goal_text`)}
             error={err(`goals_addressed.${i}.goal_text`)}
+            warning={warn(`goals_addressed.${i}.goal_text`)}
           >
             {goals.length > 0 && !dis && (
               <NativeSelect
@@ -509,7 +496,7 @@ export function SessionEditor({
                 <option value="">Choose from IEP goals… (or type below)</option>
                 {goals.map((x) => (
                   <option key={x.id} value={x.id}>
-                    [{GOAL_AREA_LABELS[x.area]}] {x.text.length > 90 ? x.text.slice(0, 90) + "…" : x.text}
+                    [{choiceLabel(form, "goal_areas", x.area)}] {x.text.length > 90 ? x.text.slice(0, 90) + "…" : x.text}
                   </option>
                 ))}
               </NativeSelect>
@@ -548,121 +535,137 @@ export function SessionEditor({
       </FormSection>
 
       {/* ----- Activity / setting ----- */}
-      <FormSection id="sec-activity" title={SECTION_LABELS.activity_setting.title} caption={SECTION_LABELS.activity_setting.caption}>
-        <FieldShell anchor="field-activity_setting-selected" ai={isAi("activity_setting.selected")} onConfirmAi={() => confirmAi("activity_setting.selected")}>
-          <ChipMulti options={ACTIVITY_SETTINGS} labels={ACTIVITY_LABELS} value={note.activity_setting.selected} onChange={(v) => update("activity_setting.selected", v)} ariaLabel="Activity / setting" disabled={dis} />
-        </FieldShell>
-        <FieldShell anchor="field-activity_setting-description" label="Describe the activity" labelFor="act_desc" ai={isAi("activity_setting.description")} onConfirmAi={() => confirmAi("activity_setting.description")}>
-          <Textarea id="act_desc" rows={2} value={note.activity_setting.description ?? ""} onChange={(e) => update("activity_setting.description", e.target.value || null)} maxLength={2000} disabled={dis} />
-        </FieldShell>
-      </FormSection>
+      {shows("activity_setting") && (
+        <FormSection id="sec-activity" title={form.sections.activity_setting.title} caption={form.sections.activity_setting.caption}>
+          <FieldShell anchor="field-activity_setting-selected" ai={isAi("activity_setting.selected")} onConfirmAi={() => confirmAi("activity_setting.selected")} error={err("activity_setting.selected")} warning={warn("activity_setting.selected")}>
+            <ChipMulti {...choices("activities", note.activity_setting.selected)} value={note.activity_setting.selected} onChange={(v) => update("activity_setting.selected", v)} ariaLabel="Activity / setting" disabled={dis} />
+          </FieldShell>
+          <FieldShell anchor="field-activity_setting-description" label="Describe the activity" labelFor="act_desc" ai={isAi("activity_setting.description")} onConfirmAi={() => confirmAi("activity_setting.description")}>
+            <Textarea id="act_desc" rows={2} value={note.activity_setting.description ?? ""} onChange={(e) => update("activity_setting.description", e.target.value || null)} maxLength={2000} disabled={dis} />
+          </FieldShell>
+        </FormSection>
+      )}
 
       {/* ----- Strategies ----- */}
-      <FormSection id="sec-strategies" title={SECTION_LABELS.strategies_used.title} caption={SECTION_LABELS.strategies_used.caption}>
-        <FieldShell anchor="field-strategies_used-selected" ai={isAi("strategies_used.selected")} onConfirmAi={() => confirmAi("strategies_used.selected")}>
-          <ChipMulti options={STRATEGIES} labels={STRATEGY_LABELS} value={note.strategies_used.selected} onChange={(v) => update("strategies_used.selected", v)} ariaLabel="Strategies used" disabled={dis} />
-        </FieldShell>
-        {note.strategies_used.selected.includes("other") && (
-          <FieldShell anchor="field-strategies_used-other_text" label="Other strategy" labelFor="str_other" ai={isAi("strategies_used.other_text")} onConfirmAi={() => confirmAi("strategies_used.other_text")} error={err("strategies_used.other_text")}>
-            <Input id="str_other" value={note.strategies_used.other_text ?? ""} onChange={(e) => update("strategies_used.other_text", e.target.value || null)} maxLength={300} disabled={dis} />
+      {shows("strategies_used") && (
+        <FormSection id="sec-strategies" title={form.sections.strategies_used.title} caption={form.sections.strategies_used.caption}>
+          <FieldShell anchor="field-strategies_used-selected" ai={isAi("strategies_used.selected")} onConfirmAi={() => confirmAi("strategies_used.selected")} error={err("strategies_used.selected")} warning={warn("strategies_used.selected")}>
+            <ChipMulti {...choices("strategies", note.strategies_used.selected)} value={note.strategies_used.selected} onChange={(v) => update("strategies_used.selected", v)} ariaLabel="Strategies used" disabled={dis} />
           </FieldShell>
-        )}
-      </FormSection>
+          {note.strategies_used.selected.includes("other") && (
+            <FieldShell anchor="field-strategies_used-other_text" label="Other strategy" labelFor="str_other" ai={isAi("strategies_used.other_text")} onConfirmAi={() => confirmAi("strategies_used.other_text")} error={err("strategies_used.other_text")}>
+              <Input id="str_other" value={note.strategies_used.other_text ?? ""} onChange={(e) => update("strategies_used.other_text", e.target.value || null)} maxLength={300} disabled={dis} />
+            </FieldShell>
+          )}
+        </FormSection>
+      )}
 
       {/* ----- Support ----- */}
-      <FormSection id="sec-support" title={SECTION_LABELS.support_given.title} caption={SECTION_LABELS.support_given.caption}>
-        <FieldShell anchor="field-support_given-types" label="Type" ai={isAi("support_given.types")} onConfirmAi={() => confirmAi("support_given.types")}>
-          <ChipMulti options={SUPPORT_TYPES} labels={SUPPORT_TYPE_LABELS} value={note.support_given.types} onChange={(v) => update("support_given.types", v)} ariaLabel="Support type" disabled={dis} />
-        </FieldShell>
-        <FieldShell anchor="field-support_given-degree" label="Degree" ai={isAi("support_given.degree")} onConfirmAi={() => confirmAi("support_given.degree")} warning={warn("support_given.degree")}>
-          <Segmented options={SUPPORT_DEGREES} labels={SUPPORT_DEGREE_LABELS} value={note.support_given.degree} onChange={(v) => update("support_given.degree", v)} ariaLabel="Support degree" disabled={dis} />
-        </FieldShell>
-      </FormSection>
+      {shows("support_given") && (
+        <FormSection id="sec-support" title={form.sections.support_given.title} caption={form.sections.support_given.caption}>
+          <FieldShell anchor="field-support_given-types" label="Type" ai={isAi("support_given.types")} onConfirmAi={() => confirmAi("support_given.types")} error={err("support_given.types")} warning={warn("support_given.types")}>
+            <ChipMulti {...choices("support_types", note.support_given.types)} value={note.support_given.types} onChange={(v) => update("support_given.types", v)} ariaLabel="Support type" disabled={dis} />
+          </FieldShell>
+          <FieldShell anchor="field-support_given-degree" label="Degree" ai={isAi("support_given.degree")} onConfirmAi={() => confirmAi("support_given.degree")} error={err("support_given.degree")} warning={warn("support_given.degree")}>
+            <Segmented {...choices("support_degrees", [note.support_given.degree])} value={note.support_given.degree} onChange={(v) => update("support_given.degree", v)} ariaLabel="Support degree" disabled={dis} />
+          </FieldShell>
+        </FormSection>
+      )}
 
       {/* ----- Outcome ----- */}
-      <FormSection id="sec-outcome" title={SECTION_LABELS.child_outcome.title}>
-        <FieldShell
-          anchor="field-child_outcome"
-          label="Accuracy / success"
-          ai={isAi("child_outcome.accuracy_percent", "child_outcome.successes", "child_outcome.opportunities")}
-          onConfirmAi={() => confirmAi("child_outcome")}
-          error={err("child_outcome.successes")}
-        >
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <NumberField id="acc_pct" value={note.child_outcome.accuracy_percent} onChange={(v) => update("child_outcome.accuracy_percent", v)} min={0} max={100} integer={false} suffix="%" ariaLabel="Accuracy percent" disabled={dis} />
-            <span className="text-sm text-muted-foreground">or</span>
-            <span className="inline-flex flex-wrap items-center gap-1.5">
-              <NumberField id="successes" value={note.child_outcome.successes} onChange={(v) => update("child_outcome.successes", v)} min={0} max={1000} ariaLabel="Successes" disabled={dis} />
-              <span className="text-sm text-muted-foreground">of</span>
-              <NumberField id="opps" value={note.child_outcome.opportunities} onChange={(v) => update("child_outcome.opportunities", v)} min={0} max={1000} ariaLabel="Opportunities" suffix="opportunities" disabled={dis} />
-            </span>
-          </div>
-        </FieldShell>
-      </FormSection>
+      {shows("child_outcome") && (
+        <FormSection id="sec-outcome" title={form.sections.child_outcome.title} caption={form.sections.child_outcome.caption}>
+          <FieldShell
+            anchor="field-child_outcome"
+            label="Accuracy / success"
+            ai={isAi("child_outcome.accuracy_percent", "child_outcome.successes", "child_outcome.opportunities")}
+            onConfirmAi={() => confirmAi("child_outcome")}
+            error={err("child_outcome.successes") ?? err("child_outcome")}
+            warning={warn("child_outcome")}
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <NumberField id="acc_pct" value={note.child_outcome.accuracy_percent} onChange={(v) => update("child_outcome.accuracy_percent", v)} min={0} max={100} integer={false} suffix="%" ariaLabel="Accuracy percent" disabled={dis} />
+              <span className="text-sm text-muted-foreground">or</span>
+              <span className="inline-flex flex-wrap items-center gap-1.5">
+                <NumberField id="successes" value={note.child_outcome.successes} onChange={(v) => update("child_outcome.successes", v)} min={0} max={1000} ariaLabel="Successes" disabled={dis} />
+                <span className="text-sm text-muted-foreground">of</span>
+                <NumberField id="opps" value={note.child_outcome.opportunities} onChange={(v) => update("child_outcome.opportunities", v)} min={0} max={1000} ariaLabel="Opportunities" suffix="opportunities" disabled={dis} />
+              </span>
+            </div>
+          </FieldShell>
+        </FormSection>
+      )}
 
       {/* ----- Engagement ----- */}
-      <FormSection id="sec-engagement" title={SECTION_LABELS.child_response_engagement.title}>
-        <FieldShell anchor="field-child_response_engagement-selected" ai={isAi("child_response_engagement.selected")} onConfirmAi={() => confirmAi("child_response_engagement.selected")}>
-          <ChipMulti options={ENGAGEMENT} labels={ENGAGEMENT_LABELS} value={note.child_response_engagement.selected} onChange={(v) => update("child_response_engagement.selected", v)} ariaLabel="Child response / engagement" disabled={dis} />
-        </FieldShell>
-        {note.child_response_engagement.selected.includes("other") && (
-          <FieldShell anchor="field-child_response_engagement-other_text" label="Other response" labelFor="eng_other" ai={isAi("child_response_engagement.other_text")} onConfirmAi={() => confirmAi("child_response_engagement.other_text")} error={err("child_response_engagement.other_text")}>
-            <Input id="eng_other" value={note.child_response_engagement.other_text ?? ""} onChange={(e) => update("child_response_engagement.other_text", e.target.value || null)} maxLength={300} disabled={dis} />
+      {shows("child_response_engagement") && (
+        <FormSection id="sec-engagement" title={form.sections.child_response_engagement.title} caption={form.sections.child_response_engagement.caption}>
+          <FieldShell anchor="field-child_response_engagement-selected" ai={isAi("child_response_engagement.selected")} onConfirmAi={() => confirmAi("child_response_engagement.selected")} error={err("child_response_engagement.selected")} warning={warn("child_response_engagement.selected")}>
+            <ChipMulti {...choices("engagement", note.child_response_engagement.selected)} value={note.child_response_engagement.selected} onChange={(v) => update("child_response_engagement.selected", v)} ariaLabel="Child response / engagement" disabled={dis} />
           </FieldShell>
-        )}
-      </FormSection>
+          {note.child_response_engagement.selected.includes("other") && (
+            <FieldShell anchor="field-child_response_engagement-other_text" label="Other response" labelFor="eng_other" ai={isAi("child_response_engagement.other_text")} onConfirmAi={() => confirmAi("child_response_engagement.other_text")} error={err("child_response_engagement.other_text")}>
+              <Input id="eng_other" value={note.child_response_engagement.other_text ?? ""} onChange={(e) => update("child_response_engagement.other_text", e.target.value || null)} maxLength={300} disabled={dis} />
+            </FieldShell>
+          )}
+        </FormSection>
+      )}
 
       {/* ----- Progress ----- */}
-      <FormSection id="sec-progress" title={SECTION_LABELS.progress.title} caption={SECTION_LABELS.progress.caption}>
-        {note.goals_addressed.map((g, i) => (
-          <FieldShell
-            key={i}
-            anchor={`field-goals_addressed-${i}-progress`}
-            label={note.goals_addressed.length > 1 ? `Goal #${i + 1}${g.goal_text ? `: ${g.goal_text.slice(0, 60)}${g.goal_text.length > 60 ? "…" : ""}` : ""}` : undefined}
-            ai={isAi(`goals_addressed.${i}.progress`)}
-            onConfirmAi={() => confirmAi(`goals_addressed.${i}.progress`)}
-            warning={warn(`goals_addressed.${i}.progress`)}
-          >
-            <Segmented options={PROGRESS} labels={PROGRESS_LABELS} value={g.progress} onChange={(v) => update(`goals_addressed.${i}.progress`, v)} ariaLabel={`Progress toward goal ${i + 1}`} disabled={dis} />
+      {shows("progress") && (
+        <FormSection id="sec-progress" title={form.sections.progress.title} caption={form.sections.progress.caption}>
+          {note.goals_addressed.map((g, i) => (
+            <FieldShell
+              key={i}
+              anchor={`field-goals_addressed-${i}-progress`}
+              label={note.goals_addressed.length > 1 ? `Goal #${i + 1}${g.goal_text ? `: ${g.goal_text.slice(0, 60)}${g.goal_text.length > 60 ? "…" : ""}` : ""}` : undefined}
+              ai={isAi(`goals_addressed.${i}.progress`)}
+              onConfirmAi={() => confirmAi(`goals_addressed.${i}.progress`)}
+              error={err(`goals_addressed.${i}.progress`)}
+              warning={warn(`goals_addressed.${i}.progress`)}
+            >
+              <Segmented {...choices("progress", [g.progress])} value={g.progress} onChange={(v) => update(`goals_addressed.${i}.progress`, v)} ariaLabel={`Progress toward goal ${i + 1}`} disabled={dis} />
+            </FieldShell>
+          ))}
+          <FieldShell anchor="field-progress_after_break" label="After a break" ai={isAi("progress_after_break")} onConfirmAi={() => confirmAi("progress_after_break")}>
+            <Segmented {...choices("progress_after_break", [note.progress_after_break])} value={note.progress_after_break} onChange={(v) => update("progress_after_break", v)} ariaLabel="Progress after a break" disabled={dis} />
           </FieldShell>
-        ))}
-        <FieldShell anchor="field-progress_after_break" label="After a break" ai={isAi("progress_after_break")} onConfirmAi={() => confirmAi("progress_after_break")}>
-          <Segmented options={PROGRESS_AFTER_BREAK} labels={PROGRESS_AFTER_BREAK_LABELS} value={note.progress_after_break} onChange={(v) => update("progress_after_break", v)} ariaLabel="Progress after a break" disabled={dis} />
-        </FieldShell>
-      </FormSection>
+        </FormSection>
+      )}
 
       {/* ----- Behavior ----- */}
-      <FormSection id="sec-behavior" title={SECTION_LABELS.behavior.title} caption={SECTION_LABELS.behavior.caption}>
-        <FieldShell anchor="field-behavior-selected" ai={isAi("behavior.selected")} onConfirmAi={() => confirmAi("behavior.selected")}>
-          <ChipMulti options={BEHAVIORS} labels={BEHAVIOR_LABELS} value={note.behavior.selected} onChange={(v) => update("behavior.selected", v)} ariaLabel="Behavior" disabled={dis} />
-        </FieldShell>
-        {note.behavior.selected.includes("other") && (
-          <FieldShell anchor="field-behavior-other_text" label="Other behavior" labelFor="beh_other" ai={isAi("behavior.other_text")} onConfirmAi={() => confirmAi("behavior.other_text")} error={err("behavior.other_text")}>
-            <Input id="beh_other" value={note.behavior.other_text ?? ""} onChange={(e) => update("behavior.other_text", e.target.value || null)} maxLength={300} disabled={dis} />
+      {shows("behavior") && (
+        <FormSection id="sec-behavior" title={form.sections.behavior.title} caption={form.sections.behavior.caption}>
+          <FieldShell anchor="field-behavior-selected" ai={isAi("behavior.selected")} onConfirmAi={() => confirmAi("behavior.selected")} error={err("behavior.selected")} warning={warn("behavior.selected")}>
+            <ChipMulti {...choices("behaviors", note.behavior.selected)} value={note.behavior.selected} onChange={(v) => update("behavior.selected", v)} ariaLabel="Behavior" disabled={dis} />
           </FieldShell>
-        )}
-        <div className="grid gap-5 sm:grid-cols-2">
-          <FieldShell anchor="field-behavior-trigger" label="Before (trigger)" labelFor="beh_trigger" ai={isAi("behavior.trigger")} onConfirmAi={() => confirmAi("behavior.trigger")}>
-            <Input id="beh_trigger" value={note.behavior.trigger ?? ""} onChange={(e) => update("behavior.trigger", e.target.value || null)} maxLength={1000} disabled={dis} />
-          </FieldShell>
-          <FieldShell anchor="field-behavior-what_helped" label="What helped" labelFor="beh_helped" ai={isAi("behavior.what_helped")} onConfirmAi={() => confirmAi("behavior.what_helped")}>
-            <Input id="beh_helped" value={note.behavior.what_helped ?? ""} onChange={(e) => update("behavior.what_helped", e.target.value || null)} maxLength={1000} disabled={dis} />
-          </FieldShell>
-        </div>
-        <div className="grid gap-5 sm:grid-cols-[1fr_auto]">
-          <FieldShell anchor="field-behavior-length" label="Length" ai={isAi("behavior.length")} onConfirmAi={() => confirmAi("behavior.length")}>
-            <Segmented options={BEHAVIOR_LENGTHS} labels={BEHAVIOR_LENGTH_LABELS} value={note.behavior.length} onChange={(v) => update("behavior.length", v)} ariaLabel="Behavior length" disabled={dis} />
-          </FieldShell>
-          <FieldShell anchor="field-behavior-intensity" label="Intensity" ai={isAi("behavior.intensity")} onConfirmAi={() => confirmAi("behavior.intensity")}>
-            <Segmented options={INTENSITIES} labels={INTENSITY_LABELS} value={note.behavior.intensity} onChange={(v) => update("behavior.intensity", v)} ariaLabel="Behavior intensity" disabled={dis} />
-          </FieldShell>
-        </div>
-      </FormSection>
+          {note.behavior.selected.includes("other") && (
+            <FieldShell anchor="field-behavior-other_text" label="Other behavior" labelFor="beh_other" ai={isAi("behavior.other_text")} onConfirmAi={() => confirmAi("behavior.other_text")} error={err("behavior.other_text")}>
+              <Input id="beh_other" value={note.behavior.other_text ?? ""} onChange={(e) => update("behavior.other_text", e.target.value || null)} maxLength={300} disabled={dis} />
+            </FieldShell>
+          )}
+          <div className="grid gap-5 sm:grid-cols-2">
+            <FieldShell anchor="field-behavior-trigger" label="Before (trigger)" labelFor="beh_trigger" ai={isAi("behavior.trigger")} onConfirmAi={() => confirmAi("behavior.trigger")}>
+              <Input id="beh_trigger" value={note.behavior.trigger ?? ""} onChange={(e) => update("behavior.trigger", e.target.value || null)} maxLength={1000} disabled={dis} />
+            </FieldShell>
+            <FieldShell anchor="field-behavior-what_helped" label="What helped" labelFor="beh_helped" ai={isAi("behavior.what_helped")} onConfirmAi={() => confirmAi("behavior.what_helped")}>
+              <Input id="beh_helped" value={note.behavior.what_helped ?? ""} onChange={(e) => update("behavior.what_helped", e.target.value || null)} maxLength={1000} disabled={dis} />
+            </FieldShell>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-[1fr_auto]">
+            <FieldShell anchor="field-behavior-length" label="Length" ai={isAi("behavior.length")} onConfirmAi={() => confirmAi("behavior.length")}>
+              <Segmented {...choices("behavior_lengths", [note.behavior.length])} value={note.behavior.length} onChange={(v) => update("behavior.length", v)} ariaLabel="Behavior length" disabled={dis} />
+            </FieldShell>
+            <FieldShell anchor="field-behavior-intensity" label="Intensity" ai={isAi("behavior.intensity")} onConfirmAi={() => confirmAi("behavior.intensity")}>
+              <Segmented {...choices("intensities", [note.behavior.intensity])} value={note.behavior.intensity} onChange={(v) => update("behavior.intensity", v)} ariaLabel="Behavior intensity" disabled={dis} />
+            </FieldShell>
+          </div>
+        </FormSection>
+      )}
 
       {/* ----- Collaboration ----- */}
       {note.collaboration ? (
         <LegacyCollaborationSection value={note.collaboration} />
-      ) : (
+      ) : shows("collaboration_log") ? (
         <CollaborationLogSection
           entries={note.collaboration_log}
           onChange={(path, v) => update(path, v)}
@@ -670,21 +673,26 @@ export function SessionEditor({
           ai={isAi("collaboration_log")}
           onConfirmAi={() => confirmAi("collaboration_log")}
           err={err}
+          warn={warn}
           disabled={dis}
         />
-      )}
+      ) : null}
 
       {/* ----- Narrative + plan ----- */}
-      <FormSection id="sec-narrative" title={SECTION_LABELS.child_performance_narrative.title} caption={SECTION_LABELS.child_performance_narrative.caption}>
-        <FieldShell anchor="field-child_performance_narrative" ai={isAi("child_performance_narrative")} onConfirmAi={() => confirmAi("child_performance_narrative")} error={err("child_performance_narrative")}>
-          <Textarea aria-label="Child's performance / data" rows={7} value={note.child_performance_narrative ?? ""} onChange={(e) => update("child_performance_narrative", e.target.value || null)} maxLength={8000} disabled={dis} />
-        </FieldShell>
-      </FormSection>
-      <FormSection id="sec-plan" title={SECTION_LABELS.plan_for_next_session.title} caption={SECTION_LABELS.plan_for_next_session.caption}>
-        <FieldShell anchor="field-plan_for_next_session" ai={isAi("plan_for_next_session")} onConfirmAi={() => confirmAi("plan_for_next_session")}>
-          <Textarea aria-label="Plan for next session" rows={3} value={note.plan_for_next_session ?? ""} onChange={(e) => update("plan_for_next_session", e.target.value || null)} maxLength={4000} disabled={dis} />
-        </FieldShell>
-      </FormSection>
+      {shows("child_performance_narrative") && (
+        <FormSection id="sec-narrative" title={form.sections.child_performance_narrative.title} caption={form.sections.child_performance_narrative.caption}>
+          <FieldShell anchor="field-child_performance_narrative" ai={isAi("child_performance_narrative")} onConfirmAi={() => confirmAi("child_performance_narrative")} error={err("child_performance_narrative")} warning={warn("child_performance_narrative")}>
+            <Textarea aria-label="Child's performance / data" rows={7} value={note.child_performance_narrative ?? ""} onChange={(e) => update("child_performance_narrative", e.target.value || null)} maxLength={8000} disabled={dis} />
+          </FieldShell>
+        </FormSection>
+      )}
+      {shows("plan_for_next_session") && (
+        <FormSection id="sec-plan" title={form.sections.plan_for_next_session.title} caption={form.sections.plan_for_next_session.caption}>
+          <FieldShell anchor="field-plan_for_next_session" ai={isAi("plan_for_next_session")} onConfirmAi={() => confirmAi("plan_for_next_session")} error={err("plan_for_next_session")} warning={warn("plan_for_next_session")}>
+            <Textarea aria-label="Plan for next session" rows={3} value={note.plan_for_next_session ?? ""} onChange={(e) => update("plan_for_next_session", e.target.value || null)} maxLength={4000} disabled={dis} />
+          </FieldShell>
+        </FormSection>
+      )}
 
       {/* ----- Sticky action bar ----- */}
       {!readOnly && (
